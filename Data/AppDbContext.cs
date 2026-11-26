@@ -49,6 +49,7 @@ public class AppDbContext : DbContext
     public DbSet<ImportNameAlias> ImportNameAliases { get; set; } = null!;
     public DbSet<TrackedLink> TrackedLinks { get; set; } = null!;
     public DbSet<QrCode> QrCodes { get; set; } = null!;
+    public DbSet<JobBoardStyleVote> JobBoardStyleVotes { get; set; } = null!;
     public DbSet<EdmSender> EdmSenders { get; set; } = null!;
     public DbSet<EdmList> EdmLists { get; set; } = null!;
     public DbSet<EdmContact> EdmContacts { get; set; } = null!;
@@ -115,6 +116,7 @@ public class AppDbContext : DbContext
         ConfigureImportNameAlias(modelBuilder);
         ConfigureTrackedLink(modelBuilder);
         ConfigureQrCode(modelBuilder);
+        ConfigureJobBoardStyleVote(modelBuilder);
         ConfigureEdm(modelBuilder);
         ConfigureTimesheets(modelBuilder);
     }
@@ -457,6 +459,18 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Background).IsRequired().HasMaxLength(7);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasOne(e => e.Creator).WithMany().HasForeignKey(e => e.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureJobBoardStyleVote(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<JobBoardStyleVote>(entity =>
+        {
+            entity.ToTable("job_board_style_vote");
+            entity.HasKey(e => e.UserId);
+            entity.Property(e => e.Choice).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Comment).HasMaxLength(1000);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

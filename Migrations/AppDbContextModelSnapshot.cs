@@ -1388,6 +1388,28 @@ namespace Panwar.Api.Migrations
                     b.ToTable("invite_event", "panwar_portals");
                 });
 
+            modelBuilder.Entity("Panwar.Api.Models.JobBoardStyleVote", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Choice")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("job_board_style_vote", "panwar_portals");
+                });
+
             modelBuilder.Entity("Panwar.Api.Models.MagicLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3116,6 +3138,17 @@ namespace Panwar.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Invite");
+                });
+
+            modelBuilder.Entity("Panwar.Api.Models.JobBoardStyleVote", b =>
+                {
+                    b.HasOne("Panwar.Api.Models.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Panwar.Api.Models.MetricField", b =>
