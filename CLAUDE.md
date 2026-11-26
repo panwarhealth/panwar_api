@@ -101,7 +101,7 @@ dotnet ef migrations remove             # Undo last unapplied migration
 
 Configured in `local.settings.json` → `Host.CORS`. Production origins:
 - `https://portal.panwarhealth.com.au` (client dash)
-- `https://a1.panwarhealth.com.au` (employee dash)
+- `https://staff.panwarhealth.com.au` (employee dash)
 
 Local dev origins:
 - `http://localhost:5173` (client dash Vite default)
@@ -134,7 +134,7 @@ When porting from these, **read the source first**, understand it, then mirror �
 ## Related repos
 
 - **`F:/Github/panwar_client_dash`** — React 19 client portal SPA (`portal.panwarhealth.com.au`)
-- **`F:/Github/panwar_employee_dash`** — React 19 employee portal SPA (`a1.panwarhealth.com.au`)
+- **`F:/Github/panwar_employee_dash`** — React 19 employee portal SPA (`staff.panwarhealth.com.au`)
 - **`F:/Github/panwar_portals`** — project manager folder with the brief, decision log, and cross-repo CLAUDE.md
 
 ## Reference
