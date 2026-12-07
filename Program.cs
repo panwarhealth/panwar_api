@@ -130,6 +130,8 @@ var host = new HostBuilder()
         services.AddScoped<ITsReportService, TsReportService>();
         services.AddSingleton<ITsReportExporter, TsReportExporter>();
         services.AddScoped<ITsSavedReportService, TsSavedReportService>();
+        services.AddScoped<ITsReportScheduleService, TsReportScheduleService>();
+        services.AddScoped<ITsReportScheduleSender, TsReportScheduleSender>();
         services.AddHttpClient(TsImportService.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddScoped<ITsImportService, TsImportService>();
 

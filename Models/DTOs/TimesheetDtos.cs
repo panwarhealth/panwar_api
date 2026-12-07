@@ -302,6 +302,33 @@ public class TsSavedReportWriteRequest
     public string Query { get; set; } = "";
 }
 
+public sealed record TsReportScheduleDto(
+    Guid Id,
+    string Name,
+    string Frequency,
+    string Format,
+    DateTime NextSendAt,
+    DateTime? LastSentAt,
+    IReadOnlyList<Guid> ClientIds,
+    IReadOnlyList<Guid> JobIds,
+    IReadOnlyList<Guid> TaskIds,
+    IReadOnlyList<Guid> PersonIds,
+    IReadOnlyList<string> Roles,
+    bool OpenOnly);
+
+public class TsReportScheduleWriteRequest
+{
+    public string Name { get; set; } = "";
+    public string Frequency { get; set; } = "";
+    public string Format { get; set; } = "";
+    public List<Guid> ClientIds { get; set; } = [];
+    public List<Guid> JobIds { get; set; } = [];
+    public List<Guid> TaskIds { get; set; } = [];
+    public List<Guid> PersonIds { get; set; } = [];
+    public List<string> Roles { get; set; } = [];
+    public bool OpenOnly { get; set; }
+}
+
 public sealed record TsImportResultDto(int Clients, int Tasks, int People, int Jobs, int Entries, int Bookings);
 
 public class TsHarvestImportRequest

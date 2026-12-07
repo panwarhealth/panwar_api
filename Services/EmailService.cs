@@ -28,13 +28,16 @@ public class EmailService : IEmailService
     public async Task SendMagicLinkEmailAsync(string toEmail, string magicLink, CancellationToken cancellationToken = default)
     {
         var htmlBody = BuildMagicLinkHtml(magicLink);
-        await SendEmailAsync(toEmail, "Sign in to Panwar Health Portal", htmlBody, cancellationToken);
+        await SendEmailAsync(toEmail, "Sign in to Panwar Health Portal", htmlBody, null, cancellationToken);
     }
 
     public Task SendHtmlEmailAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default)
-        => SendEmailAsync(toEmail, subject, htmlBody, cancellationToken);
+        => SendEmailAsync(toEmail, subject, htmlBody, null, cancellationToken);
 
-    private async Task SendEmailAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken)
+    public Task SendHtmlEmailAsync(string toEmail, string subject, string htmlBody, EmailAttachment attachment, CancellationToken cancellationToken = default)
+        => SendEmailAsync(toEmail, subject, htmlBody, attachment, cancellationToken);
+
+    private async Task SendEmailAsync(string toEmail, string subject, string htmlBody, EmailAttachment? attachment, CancellationToken cancellationToken)
     {
         try
         {
@@ -120,11 +123,33 @@ public class EmailService : IEmailService
 
             await WriteLineAsync(sslWriter, $"From: Panwar Health <{_fromEmail}>", cancellationToken);
             await WriteLineAsync(sslWriter, $"To: <{toEmail}>", cancellationToken);
-            await WriteLineAsync(sslWriter, $"Subject: {subject}", cancellationToken);
-            await WriteLineAsync(sslWriter, "Content-Type: text/html; charset=utf-8", cancellationToken);
-            await WriteLineAsync(sslWriter, "", cancellationToken);
-            var normalizedBody = htmlBody.Replace("\r\n", "\n").Replace("\n", "\r\n");
-            await WriteLineAsync(sslWriter, normalizedBody, cancellationToken);
+            await WriteLineAsync(sslWriter, $"Subject: {HeaderValue(subject)}", cancellationToken);
+            if (attachment is null)
+            {
+                await WriteLineAsync(sslWriter, "Content-Type: text/html; charset=utf-8", cancellationToken);
+                await WriteLineAsync(sslWriter, "", cancellationToken);
+                var normalizedBody = htmlBody.Replace("\r\n", "\n").Replace("\n", "\r\n");
+                await WriteLineAsync(sslWriter, normalizedBody, cancellationToken);
+            }
+            else
+            {
+                var boundary = $"panwar-{Guid.NewGuid():N}";
+                await WriteLineAsync(sslWriter, "MIME-Version: 1.0", cancellationToken);
+                await WriteLineAsync(sslWriter, $"Content-Type: multipart/mixed; boundary=\"{boundary}\"", cancellationToken);
+                await WriteLineAsync(sslWriter, "", cancellationToken);
+                await WriteLineAsync(sslWriter, $"--{boundary}", cancellationToken);
+                await WriteLineAsync(sslWriter, "Content-Type: text/html; charset=utf-8", cancellationToken);
+                await WriteLineAsync(sslWriter, "Content-Transfer-Encoding: base64", cancellationToken);
+                await WriteLineAsync(sslWriter, "", cancellationToken);
+                await WriteLineAsync(sslWriter, Base64Lines(Encoding.UTF8.GetBytes(htmlBody)), cancellationToken);
+                await WriteLineAsync(sslWriter, $"--{boundary}", cancellationToken);
+                await WriteLineAsync(sslWriter, $"Content-Type: {attachment.ContentType}", cancellationToken);
+                await WriteLineAsync(sslWriter, "Content-Transfer-Encoding: base64", cancellationToken);
+                await WriteLineAsync(sslWriter, $"Content-Disposition: attachment; filename=\"{HeaderValue(attachment.FileName).Replace("\"", "")}\"", cancellationToken);
+                await WriteLineAsync(sslWriter, "", cancellationToken);
+                await WriteLineAsync(sslWriter, Base64Lines(attachment.Content), cancellationToken);
+                await WriteLineAsync(sslWriter, $"--{boundary}--", cancellationToken);
+            }
             await WriteLineAsync(sslWriter, ".", cancellationToken);
             await ReadLineAsync(sslReader, cancellationToken);
 
@@ -176,6 +201,15 @@ public class EmailService : IEmailService
             ?? throw new InvalidOperationException("Failed to deserialize access token response");
         return tokenResponse.access_token;
     }
+
+    private static string HeaderValue(string value)
+    {
+        var clean = new string(value.Where(c => !char.IsControl(c)).ToArray());
+        return clean.All(char.IsAscii) ? clean : $"=?utf-8?B?{Convert.ToBase64String(Encoding.UTF8.GetBytes(clean))}?=";
+    }
+
+    private static string Base64Lines(byte[] content)
+        => Convert.ToBase64String(content, Base64FormattingOptions.InsertLineBreaks);
 
     private static string GenerateXOAuth2String(string email, string accessToken)
     {

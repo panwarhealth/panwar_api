@@ -17,9 +17,11 @@ public class TsReportsFunction
     private readonly ITsReportExporter _exporter;
     private readonly ITsActivityService _activity;
     private readonly ITsSavedReportService _saved;
+    private readonly ITsReportScheduleService _schedules;
 
-    public TsReportsFunction(ITsViewerService viewers, ITsReportService reports, ITsReportExporter exporter, ITsSavedReportService saved, ITsActivityService activity)
+    public TsReportsFunction(ITsViewerService viewers, ITsReportService reports, ITsReportExporter exporter, ITsSavedReportService saved, ITsActivityService activity, ITsReportScheduleService schedules)
     {
+        _schedules = schedules;
         _activity = activity;
         _viewers = viewers;
         _reports = reports;
@@ -91,6 +93,24 @@ public class TsReportsFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "ts/saved-reports/{reportId:guid}")] HttpRequestData req, FunctionContext context, Guid reportId)
         => TsHttp.Handle(req, context, _viewers, TsLevel.Member, async (viewer, ct) =>
             await TsHttp.NoContentOrNotFound(req, await _saved.DeleteAsync(viewer, reportId, ct)));
+
+    [Function("TsListReportSchedules")]
+    public Task<HttpResponseData> ListSchedules(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "ts/report-schedules")] HttpRequestData req, FunctionContext context)
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Member, async (viewer, ct) =>
+            await TsHttp.Ok(req, new { schedules = await _schedules.ListAsync(viewer, ct) }));
+
+    [Function("TsCreateReportSchedule")]
+    public Task<HttpResponseData> CreateSchedule(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "ts/report-schedules")] HttpRequestData req, FunctionContext context)
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Member, async (viewer, ct) =>
+            await TsHttp.Ok(req, await _schedules.CreateAsync(viewer, await TsHttp.Body<TsReportScheduleWriteRequest>(req), ct), HttpStatusCode.Created));
+
+    [Function("TsDeleteReportSchedule")]
+    public Task<HttpResponseData> DeleteSchedule(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "ts/report-schedules/{scheduleId:guid}")] HttpRequestData req, FunctionContext context, Guid scheduleId)
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Member, async (viewer, ct) =>
+            await TsHttp.NoContentOrNotFound(req, await _schedules.DeleteAsync(viewer, scheduleId, ct)));
 
     private static TsReportFilter Filter(HttpRequestData req) => new(
         TsHttp.Date(req, "from"),

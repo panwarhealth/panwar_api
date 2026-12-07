@@ -72,6 +72,7 @@ public class AppDbContext : DbContext
     public DbSet<TsStar> TsStars { get; set; } = null!;
     public DbSet<TsBooking> TsBookings { get; set; } = null!;
     public DbSet<TsSavedReport> TsSavedReports { get; set; } = null!;
+    public DbSet<TsReportSchedule> TsReportSchedules { get; set; } = null!;
     public DbSet<TsPersonManager> TsPersonManagers { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -295,6 +296,18 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Query).IsRequired().HasMaxLength(2000);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TsReportSchedule>(entity =>
+        {
+            entity.ToTable("ts_report_schedule");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Frequency).HasConversion<int>();
+            entity.Property(e => e.Format).HasConversion<int>();
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(e => e.NextSendAt);
             entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
         });
     }
