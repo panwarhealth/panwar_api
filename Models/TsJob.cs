@@ -14,6 +14,9 @@ public class TsJob : IHarvestRecord
     public DateTime? AlertSentAt { get; set; }
     public DateOnly OpenedOn { get; set; }
     public string? TrelloCardUrl { get; set; }
+    public string? QuoteNumber { get; set; }
+    public string? PoNumber { get; set; }
+    public string? InvoiceNumber { get; set; }
     public long? HarvestId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

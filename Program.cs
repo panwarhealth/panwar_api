@@ -17,6 +17,7 @@ using Panwar.Api.Services.Authorization;
 using Panwar.Api.Services.Courses;
 using Panwar.Api.Services.Edm;
 using Panwar.Api.Services.Import;
+using Panwar.Api.Services.JobBoard;
 using Panwar.Api.Services.Timesheets;
 using Panwar.Api.Services.Write;
 using Panwar.Api.Shared.Middleware;
@@ -135,6 +136,8 @@ var host = new HostBuilder()
         services.AddScoped<ITsReportScheduleSender, TsReportScheduleSender>();
         services.AddHttpClient(TsImportService.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddScoped<ITsImportService, TsImportService>();
+
+        services.AddScoped<IJbViewerService, JbViewerService>();
 
         services.AddScoped<IPlacementWriteService, PlacementWriteService>();
         services.AddScoped<IEducationWriteService, EducationWriteService>();
