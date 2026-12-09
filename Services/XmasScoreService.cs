@@ -13,8 +13,12 @@ public partial class XmasScoreService : IXmasScoreService
 
     private static readonly HashSet<string> Blocked =
     [
-        "ASS", "CUM", "CNT", "COC", "COK", "DIC", "DIK", "DIX", "FAG", "FCK", "FKU", "FUC", "FUK", "FUX",
-        "JIZ", "KKK", "KNT", "KYS", "NGR", "NIG", "PIS", "POO", "SEX", "SHT", "SUK", "TIT", "TWT", "VAG", "WTF",
+        "ANL", "ARS", "ASS", "AZZ", "BBW", "BCH", "BJS", "BUM", "CNT", "COC", "COK", "CUM", "CUN", "DCK",
+        "DIC", "DIK", "DIX", "DKS", "DMN", "FAG", "FAP", "FCK", "FFS", "FKN", "FKU", "FKY", "FML", "FUC",
+        "FUK", "FUQ", "FUX", "GAY", "GTF", "HOE", "JAP", "JIZ", "JZZ", "KKK", "KMS", "KNT", "KUM", "KYS",
+        "LSD", "NAZ", "NGA", "NGR", "NIG", "NOB", "PCP", "PEE", "PIS", "PNS", "POO", "PRK", "PSS", "RPE",
+        "SEX", "SHT", "SLT", "SOB", "STD", "SUC", "SUK", "SXX", "SXY", "THC", "TIT", "TTS", "TWT", "VAG",
+        "WAP", "WNK", "WOP", "WTF", "XXX",
     ];
 
     private readonly AppDbContext _context;
