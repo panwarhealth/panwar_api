@@ -89,6 +89,7 @@ var host = new HostBuilder()
         services.AddScoped<IUrlCheckService, UrlCheckService>();
         services.AddScoped<ILinkService, LinkService>();
         services.AddScoped<IJobBoardVoteService, JobBoardVoteService>();
+        services.AddScoped<IXmasScoreService, XmasScoreService>();
         services.AddHttpClient(CourseService.MediaDownloadClient, c => c.Timeout = TimeSpan.FromSeconds(90))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ICourseService, CourseService>();

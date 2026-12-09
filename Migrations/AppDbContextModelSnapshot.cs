@@ -2855,6 +2855,30 @@ namespace Panwar.Api.Migrations
                     b.ToTable("utm_link_clicks", "panwar_portals");
                 });
 
+            modelBuilder.Entity("Panwar.Api.Models.XmasScore", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Score");
+
+                    b.ToTable("xmas_score", "panwar_portals");
+                });
+
             modelBuilder.Entity("Panwar.Api.Models.Audience", b =>
                 {
                     b.HasOne("Panwar.Api.Models.Client", "Client")

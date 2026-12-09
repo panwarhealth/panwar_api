@@ -50,6 +50,7 @@ public class AppDbContext : DbContext
     public DbSet<TrackedLink> TrackedLinks { get; set; } = null!;
     public DbSet<QrCode> QrCodes { get; set; } = null!;
     public DbSet<JobBoardStyleVote> JobBoardStyleVotes { get; set; } = null!;
+    public DbSet<XmasScore> XmasScores { get; set; } = null!;
     public DbSet<EdmSender> EdmSenders { get; set; } = null!;
     public DbSet<EdmList> EdmLists { get; set; } = null!;
     public DbSet<EdmContact> EdmContacts { get; set; } = null!;
@@ -118,6 +119,7 @@ public class AppDbContext : DbContext
         ConfigureTrackedLink(modelBuilder);
         ConfigureQrCode(modelBuilder);
         ConfigureJobBoardStyleVote(modelBuilder);
+        ConfigureXmasScore(modelBuilder);
         ConfigureEdm(modelBuilder);
         ConfigureTimesheets(modelBuilder);
     }
@@ -472,6 +474,17 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Background).IsRequired().HasMaxLength(7);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasOne(e => e.Creator).WithMany().HasForeignKey(e => e.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureXmasScore(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<XmasScore>(entity =>
+        {
+            entity.ToTable("xmas_score");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(3);
+            entity.HasIndex(e => e.Score);
         });
     }
 
