@@ -138,6 +138,8 @@ var host = new HostBuilder()
         services.AddScoped<ITsImportService, TsImportService>();
 
         services.AddScoped<IJbViewerService, JbViewerService>();
+        services.AddScoped<IJbPeopleService, JbPeopleService>();
+        services.AddScoped<IJbBoardService, JbBoardService>();
 
         services.AddScoped<IPlacementWriteService, PlacementWriteService>();
         services.AddScoped<IEducationWriteService, EducationWriteService>();
