@@ -27,6 +27,11 @@ public class JbCardSettingsFunction
         => JbHttp.Staff(req, context, _viewers, async (_, ct) =>
             await req.JsonAsync(new { jobs = await _settings.FindJobsAsync(req.Query["q"] ?? "", ct) }));
 
+    [Function("JbListClients")]
+    public Task<HttpResponseData> ListClients(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/clients")] HttpRequestData req, FunctionContext context)
+        => JbHttp.Staff(req, context, _viewers, async (_, ct) => await req.JsonAsync(new { clients = await _settings.ClientsAsync(ct) }));
+
     [Function("JbLinkJob")]
     public Task<HttpResponseData> LinkJob(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "jb/cards/{cardId:guid}/job")] HttpRequestData req, FunctionContext context, Guid cardId)

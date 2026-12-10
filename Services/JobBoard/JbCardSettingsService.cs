@@ -9,6 +9,7 @@ namespace Panwar.Api.Services.JobBoard;
 public interface IJbCardSettingsService
 {
     Task<IReadOnlyList<JbJobOptionDto>> FindJobsAsync(string query, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<JbClientDto>> ClientsAsync(CancellationToken cancellationToken = default);
     Task<bool> LinkJobAsync(JbViewer viewer, Guid cardId, Guid? jobId, CancellationToken cancellationToken = default);
     Task<bool> SetShowOnScheduleAsync(JbViewer viewer, Guid cardId, bool on, CancellationToken cancellationToken = default);
     Task<bool> SetPrivateAsync(JbViewer viewer, Guid cardId, bool on, CancellationToken cancellationToken = default);
@@ -49,6 +50,13 @@ public class JbCardSettingsService : IJbCardSettingsService
                 _context.JbCards.Any(c => c.JobId == j.Id)))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<JbClientDto>> ClientsAsync(CancellationToken cancellationToken = default)
+        => await _context.TsClients.AsNoTracking()
+            .Where(c => !c.Archived)
+            .OrderBy(c => c.Name)
+            .Select(c => new JbClientDto(c.Id, c.Name, c.Color, c.LogoUrl))
+            .ToListAsync(cancellationToken);
 
     public async Task<bool> LinkJobAsync(JbViewer viewer, Guid cardId, Guid? jobId, CancellationToken cancellationToken = default)
     {
