@@ -25,13 +25,13 @@ public class JbCardService : IJbCardService
 
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
-    private readonly IJbActivityLog _log;
+    private readonly IJbChanges _changes;
 
-    public JbCardService(AppDbContext context, IJbCardFinder cards, IJbActivityLog log)
+    public JbCardService(AppDbContext context, IJbCardFinder cards, IJbChanges changes)
     {
         _context = context;
         _cards = cards;
-        _log = log;
+        _changes = changes;
     }
 
     public async Task<JbCardDto?> GetAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default)
@@ -90,8 +90,9 @@ public class JbCardService : IJbCardService
         };
         if (data.TemplateCardId is { } templateId) await CopyTemplateAsync(card, templateId, cancellationToken);
         _context.JbCards.Add(card);
-        _log.Add(viewer, card, JbActivityKind.Created, "created the card");
-        await _context.SaveChangesAsync(cancellationToken);
+        _changes.Add(viewer, card, JbActivityKind.Created, "created the card");
+        await NotifyListPersonAsync(viewer, card, data.ListId, "added a card to your list", cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return (await GetAsync(viewer, card.Id, cancellationToken))!;
     }
 
@@ -114,8 +115,8 @@ public class JbCardService : IJbCardService
         card.Description = description;
         card.ClientId = clientId;
         card.UpdatedAt = DateTime.UtcNow;
-        _log.Add(viewer, card, JbActivityKind.Edited, "edited the job details");
-        await _context.SaveChangesAsync(cancellationToken);
+        _changes.Add(viewer, card, JbActivityKind.Edited, JbActivityText.EditedDetails);
+        await _changes.SaveAsync(cancellationToken);
         return await GetAsync(viewer, cardId, cancellationToken);
     }
 
@@ -138,11 +139,13 @@ public class JbCardService : IJbCardService
 
         if (card.ListId != data.ListId)
         {
-            _log.Add(viewer, card, JbActivityKind.Moved, $"moved the card from {lists[card.ListId].Name} to {target.Name}");
+            _changes.Add(viewer, card, JbActivityKind.Moved, $"moved the card from {lists[card.ListId].Name} to {target.Name}");
             card.ListId = data.ListId;
             card.UpdatedAt = DateTime.UtcNow;
+            if (target.PersonId is { } personId)
+                _changes.Notify(viewer, card, JbNotificationKind.Move, [personId], "moved the card into your list");
         }
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return true;
     }
 
@@ -155,8 +158,8 @@ public class JbCardService : IJbCardService
         card.Archived = archived;
         card.UpdatedAt = DateTime.UtcNow;
         if (!archived) card.SortOrder = await NextSortOrderAsync(card.ListId, cancellationToken);
-        _log.Add(viewer, card, JbActivityKind.Archived, archived ? "archived the card" : "restored the card");
-        await _context.SaveChangesAsync(cancellationToken);
+        _changes.Add(viewer, card, JbActivityKind.Archived, archived ? "archived the card" : "restored the card");
+        await _changes.SaveAsync(cancellationToken);
         return true;
     }
 
@@ -167,7 +170,10 @@ public class JbCardService : IJbCardService
         var view = await _context.JbCardViews.FirstOrDefaultAsync(v => v.CardId == cardId && v.PersonId == viewer.PersonId, cancellationToken);
         if (view is null) _context.JbCardViews.Add(view = new JbCardView { CardId = cardId, PersonId = viewer.PersonId });
         view.SeenAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
+        await _context.JbNotifications
+            .Where(n => n.CardId == cardId && n.PersonId == viewer.PersonId && n.ReadAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAt, DateTime.UtcNow), cancellationToken);
         return true;
     }
 
@@ -187,9 +193,15 @@ public class JbCardService : IJbCardService
 
         card.IsTemplate = on;
         card.UpdatedAt = DateTime.UtcNow;
-        _log.Add(viewer, card, JbActivityKind.Edited, on ? "made the card a card template" : "turned the card template back into a card");
-        await _context.SaveChangesAsync(cancellationToken);
+        _changes.Add(viewer, card, JbActivityKind.Edited, on ? "made the card a card template" : "turned the card template back into a card");
+        await _changes.SaveAsync(cancellationToken);
         return true;
+    }
+
+    private async Task NotifyListPersonAsync(JbViewer viewer, JbCard card, Guid listId, string text, CancellationToken cancellationToken)
+    {
+        var personId = await _context.JbLists.Where(l => l.Id == listId).Select(l => l.PersonId).FirstOrDefaultAsync(cancellationToken);
+        if (personId is { } id) _changes.Notify(viewer, card, JbNotificationKind.Move, [id], text);
     }
 
     private async Task CopyTemplateAsync(JbCard card, Guid templateId, CancellationToken cancellationToken)

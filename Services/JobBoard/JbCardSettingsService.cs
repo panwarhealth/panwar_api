@@ -26,13 +26,13 @@ public class JbCardSettingsService : IJbCardSettingsService
 
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
-    private readonly IJbActivityLog _log;
+    private readonly IJbChanges _changes;
 
-    public JbCardSettingsService(AppDbContext context, IJbCardFinder cards, IJbActivityLog log)
+    public JbCardSettingsService(AppDbContext context, IJbCardFinder cards, IJbChanges changes)
     {
         _context = context;
         _cards = cards;
-        _log = log;
+        _changes = changes;
     }
 
     public async Task<IReadOnlyList<JbJobOptionDto>> FindJobsAsync(string query, CancellationToken cancellationToken = default)
@@ -60,7 +60,7 @@ public class JbCardSettingsService : IJbCardSettingsService
         {
             card.JobId = null;
             card.ShowOnSchedule = false;
-            _log.Add(viewer, card, JbActivityKind.Edited, "unlinked the Justin job");
+            _changes.Add(viewer, card, JbActivityKind.Edited, "unlinked the Justin job");
             return await SaveAsync(card, cancellationToken);
         }
 
@@ -71,7 +71,7 @@ public class JbCardSettingsService : IJbCardSettingsService
 
         card.JobId = job.Id;
         card.Code = job.Code;
-        _log.Add(viewer, card, JbActivityKind.Edited, $"linked Justin job {job.Code}");
+        _changes.Add(viewer, card, JbActivityKind.Edited, $"linked Justin job {job.Code}");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -83,7 +83,7 @@ public class JbCardSettingsService : IJbCardSettingsService
         if (card.ShowOnSchedule == on) return true;
 
         card.ShowOnSchedule = on;
-        _log.Add(viewer, card, JbActivityKind.Edited, on ? "turned on the checklist sync with Justin's scheduler" : "turned off the checklist sync with Justin's scheduler");
+        _changes.Add(viewer, card, JbActivityKind.Edited, on ? "turned on the checklist sync with Justin's scheduler" : "turned off the checklist sync with Justin's scheduler");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -96,7 +96,7 @@ public class JbCardSettingsService : IJbCardSettingsService
         card.IsPrivate = on;
         if (on && !await _context.JbCardAccess.AnyAsync(a => a.CardId == cardId && a.PersonId == viewer.PersonId, cancellationToken))
             _context.JbCardAccess.Add(new JbCardAccess { CardId = cardId, PersonId = viewer.PersonId });
-        _log.Add(viewer, card, JbActivityKind.People, on ? "made the card private" : "made the card visible to everyone");
+        _changes.Add(viewer, card, JbActivityKind.People, on ? "made the card private" : "made the card visible to everyone");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -110,7 +110,7 @@ public class JbCardSettingsService : IJbCardSettingsService
         var name = await PersonNameAsync(personId, cancellationToken);
         if (on) _context.JbCardAccess.Add(new JbCardAccess { CardId = cardId, PersonId = personId });
         else _context.JbCardAccess.Remove(existing!);
-        _log.Add(viewer, card, JbActivityKind.People, on ? $"gave {name} access to the card" : $"removed {name}'s access to the card");
+        _changes.Add(viewer, card, JbActivityKind.People, on ? $"gave {name} access to the card" : $"removed {name}'s access to the card");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -125,7 +125,7 @@ public class JbCardSettingsService : IJbCardSettingsService
         var name = await PersonNameAsync(personId, cancellationToken);
         if (on) _context.JbCardFollowers.Add(new JbCardFollower { CardId = cardId, PersonId = personId });
         else _context.JbCardFollowers.Remove(existing!);
-        _log.Add(viewer, card, JbActivityKind.People, on ? $"added {name} as a follower" : $"removed {name} as a follower");
+        _changes.Add(viewer, card, JbActivityKind.People, on ? $"added {name} as a follower" : $"removed {name} as a follower");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -144,9 +144,10 @@ public class JbCardSettingsService : IJbCardSettingsService
         {
             var last = await _context.JbCards.Where(c => c.ListId == listId).MaxAsync(c => (int?)c.SortOrder, cancellationToken) ?? -1;
             _context.JbCardMirrors.Add(new JbCardMirror { CardId = cardId, ListId = listId, SortOrder = last + 1 });
+            if (list.PersonId is { } personId) _changes.Notify(viewer, card, JbNotificationKind.Move, [personId], "mirrored the card into your list");
         }
         else _context.JbCardMirrors.Remove(existing!);
-        _log.Add(viewer, card, JbActivityKind.Moved, on ? $"mirrored the card to {list.Name}" : $"removed the mirror from {list.Name}");
+        _changes.Add(viewer, card, JbActivityKind.Moved, on ? $"mirrored the card to {list.Name}" : $"removed the mirror from {list.Name}");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -158,7 +159,7 @@ public class JbCardSettingsService : IJbCardSettingsService
         var last = await _context.JbLinks.Where(l => l.CardId == cardId && l.CommentId == null).MaxAsync(l => (int?)l.SortOrder, cancellationToken) ?? -1;
         var link = JbLinks.Create(cardId, null, data, last + 1);
         _context.JbLinks.Add(link);
-        _log.Add(viewer, card, JbActivityKind.Edited, $"added the link {link.Title}");
+        _changes.Add(viewer, card, JbActivityKind.Edited, $"added the link {link.Title}");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -170,7 +171,7 @@ public class JbCardSettingsService : IJbCardSettingsService
         var link = await _context.JbLinks.FirstOrDefaultAsync(l => l.Id == linkId && l.CardId == cardId && l.CommentId == null, cancellationToken);
         if (link is null) return false;
         _context.JbLinks.Remove(link);
-        _log.Add(viewer, card, JbActivityKind.Edited, $"removed the link {link.Title}");
+        _changes.Add(viewer, card, JbActivityKind.Edited, $"removed the link {link.Title}");
         return await SaveAsync(card, cancellationToken);
     }
 
@@ -199,7 +200,7 @@ public class JbCardSettingsService : IJbCardSettingsService
     private async Task<bool> SaveAsync(JbCard card, CancellationToken cancellationToken)
     {
         card.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return true;
     }
 

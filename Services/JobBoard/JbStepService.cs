@@ -25,13 +25,13 @@ public class JbStepService : IJbStepService
 
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
-    private readonly IJbActivityLog _log;
+    private readonly IJbChanges _changes;
 
-    public JbStepService(AppDbContext context, IJbCardFinder cards, IJbActivityLog log)
+    public JbStepService(AppDbContext context, IJbCardFinder cards, IJbChanges changes)
     {
         _context = context;
         _cards = cards;
-        _log = log;
+        _changes = changes;
     }
 
     public async Task<JbStepResultDto?> AddAsync(JbViewer viewer, Guid cardId, JbStepWriteRequest data, CancellationToken cancellationToken = default)
@@ -50,7 +50,8 @@ public class JbStepService : IJbStepService
         };
         if (step.PersonId is { } personId) await PersonNameAsync(personId, cancellationToken);
         card.Steps.Add(step);
-        _log.Add(viewer, card, JbActivityKind.Edited, $"added the step \"{step.Text}\"");
+        _changes.Add(viewer, card, JbActivityKind.Edited, $"added the step \"{step.Text}\"");
+        if (step.PersonId is { } given) _changes.Notify(viewer, card, JbNotificationKind.Step, [given], $"gave you \"{step.Text}\"", stepId: step.Id);
         return await SaveAsync(card, null, null, cancellationToken);
     }
 
@@ -63,14 +64,15 @@ public class JbStepService : IJbStepService
         if (text != step.Text)
         {
             step.Text = text;
-            _log.Add(viewer, card, JbActivityKind.Edited, $"renamed a step to \"{text}\"");
+            _changes.Add(viewer, card, JbActivityKind.Edited, $"renamed a step to \"{text}\"");
         }
 
         if (data.PersonId != step.PersonId)
         {
             var name = data.PersonId is { } personId ? await PersonNameAsync(personId, cancellationToken) : null;
             step.PersonId = data.PersonId;
-            _log.Add(viewer, card, JbActivityKind.People, name is null ? $"took the person off \"{text}\"" : $"gave \"{text}\" to {name}");
+            if (data.PersonId is { } given) _changes.Notify(viewer, card, JbNotificationKind.Step, [given], $"gave you \"{text}\"", stepId: step.Id);
+            _changes.Add(viewer, card, JbActivityKind.People, name is null ? $"took the person off \"{text}\"" : $"gave \"{text}\" to {name}");
         }
 
         JbShiftPromptDto? shift = null;
@@ -78,7 +80,7 @@ public class JbStepService : IJbStepService
         {
             if (step.DueDate is { } before && data.DueDate is { } after) shift = ShiftPrompt(card, step, JbWorkdays.Between(before, after));
             step.DueDate = data.DueDate;
-            _log.Add(viewer, card, JbActivityKind.Edited,
+            _changes.Add(viewer, card, JbActivityKind.Edited,
                 data.DueDate is { } due ? $"set \"{text}\" due {Day(due)}" : $"cleared the due date on \"{text}\"");
         }
         return await SaveAsync(card, shift, null, cancellationToken);
@@ -92,7 +94,7 @@ public class JbStepService : IJbStepService
 
         step.DoneAt = done ? DateTime.UtcNow : null;
         step.DoneById = done ? viewer.PersonId : null;
-        _log.Add(viewer, card, JbActivityKind.Ticked, done ? $"ticked \"{step.Text}\"" : $"unticked \"{step.Text}\"");
+        _changes.Add(viewer, card, JbActivityKind.Ticked, done ? $"ticked \"{step.Text}\"" : $"unticked \"{step.Text}\"");
         if (!done) return await SaveAsync(card, null, null, cancellationToken);
 
         var today = TsCalendar.Today;
@@ -107,7 +109,7 @@ public class JbStepService : IJbStepService
 
         card.Steps.Remove(step);
         _context.JbSteps.Remove(step);
-        _log.Add(viewer, card, JbActivityKind.Edited, $"removed the step \"{step.Text}\"");
+        _changes.Add(viewer, card, JbActivityKind.Edited, $"removed the step \"{step.Text}\"");
         return await SaveAsync(card, null, null, cancellationToken);
     }
 
@@ -132,7 +134,7 @@ public class JbStepService : IJbStepService
         var later = LaterSteps(card, step);
         foreach (var s in later) s.DueDate = JbWorkdays.Add(s.DueDate!.Value, days);
         if (later.Count > 0)
-            _log.Add(viewer, card, JbActivityKind.Edited,
+            _changes.Add(viewer, card, JbActivityKind.Edited,
                 $"moved {later.Count} later {(later.Count == 1 ? "step" : "steps")} {(days > 0 ? "back" : "forward")} {Math.Abs(days)} working {(Math.Abs(days) == 1 ? "day" : "days")}");
         return await SaveAsync(card, null, null, cancellationToken);
     }
@@ -155,7 +157,7 @@ public class JbStepService : IJbStepService
     private async Task<JbStepResultDto> SaveAsync(JbCard card, JbShiftPromptDto? shift, JbMovePromptDto? move, CancellationToken cancellationToken)
     {
         card.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return new JbStepResultDto(card.Steps.OrderBy(s => s.SortOrder).Select(JbSteps.ToDto).ToList(), shift, move);
     }
 

@@ -25,13 +25,13 @@ public class JbTemplateService : IJbTemplateService
 
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
-    private readonly IJbActivityLog _log;
+    private readonly IJbChanges _changes;
 
-    public JbTemplateService(AppDbContext context, IJbCardFinder cards, IJbActivityLog log)
+    public JbTemplateService(AppDbContext context, IJbCardFinder cards, IJbChanges changes)
     {
         _context = context;
         _cards = cards;
-        _log = log;
+        _changes = changes;
     }
 
     public async Task<IReadOnlyList<JbTemplateDto>> ListAsync(CancellationToken cancellationToken = default)
@@ -52,7 +52,7 @@ public class JbTemplateService : IJbTemplateService
         for (var i = 0; i < steps.Count; i++)
             template.Steps.Add(new JbTemplateStep { Id = Guid.NewGuid(), Text = steps[i].Text, GapDays = gaps[i], SortOrder = i });
         _context.JbTemplates.Add(template);
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return ToDto(template);
     }
 
@@ -70,9 +70,9 @@ public class JbTemplateService : IJbTemplateService
         for (var i = 0; i < source.Count; i++)
             card.Steps.Add(new JbStep { Id = Guid.NewGuid(), CardId = cardId, Text = source[i].Text, DueDate = dates[i], SortOrder = next + i });
 
-        _log.Add(viewer, card, JbActivityKind.Edited, $"added {source.Count} steps from the template {template.Name}");
+        _changes.Add(viewer, card, JbActivityKind.Edited, $"added {source.Count} steps from the template {template.Name}");
         card.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return new JbStepResultDto(card.Steps.OrderBy(s => s.SortOrder).Select(JbSteps.ToDto).ToList(), null, null);
     }
 
@@ -81,7 +81,7 @@ public class JbTemplateService : IJbTemplateService
         var template = new JbTemplate { Id = Guid.NewGuid(), Name = "", CreatedAt = DateTime.UtcNow };
         Apply(template, data);
         _context.JbTemplates.Add(template);
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return ToDto(template);
     }
 
@@ -92,7 +92,7 @@ public class JbTemplateService : IJbTemplateService
         _context.JbTemplateSteps.RemoveRange(template.Steps);
         template.Steps.Clear();
         Apply(template, data);
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return ToDto(template);
     }
 

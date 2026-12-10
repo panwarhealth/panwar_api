@@ -19,13 +19,13 @@ public class JbTagService : IJbTagService
 
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
-    private readonly IJbActivityLog _log;
+    private readonly IJbChanges _changes;
 
-    public JbTagService(AppDbContext context, IJbCardFinder cards, IJbActivityLog log)
+    public JbTagService(AppDbContext context, IJbCardFinder cards, IJbChanges changes)
     {
         _context = context;
         _cards = cards;
-        _log = log;
+        _changes = changes;
     }
 
     public async Task<IReadOnlyList<JbTagDto>> ListAsync(JbViewer viewer, CancellationToken cancellationToken = default)
@@ -49,8 +49,8 @@ public class JbTagService : IJbTagService
         if (card.Tags.All(t => t.TagId != tag.Id))
         {
             card.Tags.Add(new JbCardTag { CardId = cardId, Tag = tag });
-            _log.Add(viewer, card, JbActivityKind.Edited, $"added the tag {tag.Name}");
-            await _context.SaveChangesAsync(cancellationToken);
+            _changes.Add(viewer, card, JbActivityKind.Edited, $"added the tag {tag.Name}");
+            await _changes.SaveAsync(cancellationToken);
         }
         return Names(card);
     }
@@ -64,8 +64,8 @@ public class JbTagService : IJbTagService
         if (link is not null)
         {
             card.Tags.Remove(link);
-            _log.Add(viewer, card, JbActivityKind.Edited, $"removed the tag {link.Tag.Name}");
-            await _context.SaveChangesAsync(cancellationToken);
+            _changes.Add(viewer, card, JbActivityKind.Edited, $"removed the tag {link.Tag.Name}");
+            await _changes.SaveAsync(cancellationToken);
         }
         return Names(card);
     }

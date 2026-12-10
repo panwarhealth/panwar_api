@@ -8,11 +8,13 @@ namespace Panwar.Api.Services.JobBoard;
 public interface IJbPeopleService
 {
     Task<IReadOnlyList<JbPersonDto>> ListAsync(CancellationToken cancellationToken = default);
-    Task<IReadOnlySet<Guid>> WithAccessAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, bool>> AudienceAsync(CancellationToken cancellationToken = default);
 }
 
 public class JbPeopleService : IJbPeopleService
 {
+    private sealed record Person(Guid Id, string Name, bool IsContractor, string[]? Roles);
+
     private readonly AppDbContext _context;
     private readonly IEmployeeRoleService _roles;
 
@@ -23,22 +25,25 @@ public class JbPeopleService : IJbPeopleService
     }
 
     public async Task<IReadOnlyList<JbPersonDto>> ListAsync(CancellationToken cancellationToken = default)
+        => (await LoadAsync(cancellationToken))
+            .Select(p => new JbPersonDto(p.Id, p.Name, p.IsContractor, p.Roles is not null && JbRoles.CanOpen(p.Roles)))
+            .Where(p => p.HasAccess || p.IsContractor)
+            .ToList();
+
+    public async Task<IReadOnlyDictionary<Guid, bool>> AudienceAsync(CancellationToken cancellationToken = default)
+        => (await LoadAsync(cancellationToken))
+            .Where(p => p.Roles is not null && JbRoles.CanOpen(p.Roles))
+            .ToDictionary(p => p.Id, p => JbRoles.IsAdmin(p.Roles!));
+
+    private async Task<List<Person>> LoadAsync(CancellationToken cancellationToken)
     {
         var rolesByEmail = await _roles.GetRolesByEmailAsync(cancellationToken);
         var people = await _context.TsPeople.AsNoTracking()
             .Where(p => !p.Archived && !p.IsPlaceholder)
             .OrderBy(p => p.FirstName).ThenBy(p => p.LastName)
             .ToListAsync(cancellationToken);
-
         return people
-            .Select(p => new JbPersonDto(p.Id, TsNames.Full(p), p.IsContractor, HasAccess(rolesByEmail, p.Email)))
-            .Where(p => p.HasAccess || p.IsContractor)
+            .Select(p => new Person(p.Id, TsNames.Full(p), p.IsContractor, p.Email is null ? null : rolesByEmail.GetValueOrDefault(p.Email)))
             .ToList();
     }
-
-    public async Task<IReadOnlySet<Guid>> WithAccessAsync(CancellationToken cancellationToken = default)
-        => (await ListAsync(cancellationToken)).Where(p => p.HasAccess).Select(p => p.Id).ToHashSet();
-
-    private static bool HasAccess(IReadOnlyDictionary<string, string[]> rolesByEmail, string? email)
-        => email is not null && rolesByEmail.TryGetValue(email, out var roles) && JbRoles.CanOpen(roles);
 }

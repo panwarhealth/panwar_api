@@ -140,7 +140,7 @@ var host = new HostBuilder()
         services.AddScoped<IJbViewerService, JbViewerService>();
         services.AddScoped<IJbPeopleService, JbPeopleService>();
         services.AddScoped<IJbBoardService, JbBoardService>();
-        services.AddScoped<IJbActivityLog, JbActivityLog>();
+        services.AddScoped<IJbChanges, JbChanges>();
         services.AddScoped<IJbCardFinder, JbCardFinder>();
         services.AddScoped<IJbCardService, JbCardService>();
         services.AddScoped<IJbStepService, JbStepService>();
@@ -150,6 +150,9 @@ var host = new HostBuilder()
         services.AddScoped<IJbTemplateService, JbTemplateService>();
         services.AddScoped<IJbListService, JbListService>();
         services.AddScoped<IJbActivityQueryService, JbActivityQueryService>();
+        services.AddScoped<IJbBellService, JbBellService>();
+        services.AddScoped<IJbReminderService, JbReminderService>();
+        services.AddScoped<IJbEmailService, JbEmailService>();
 
         services.AddScoped<IPlacementWriteService, PlacementWriteService>();
         services.AddScoped<IEducationWriteService, EducationWriteService>();

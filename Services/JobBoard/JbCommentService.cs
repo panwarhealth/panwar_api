@@ -23,13 +23,13 @@ public class JbCommentService : IJbCommentService
 
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
-    private readonly IJbActivityLog _log;
+    private readonly IJbChanges _changes;
 
-    public JbCommentService(AppDbContext context, IJbCardFinder cards, IJbActivityLog log)
+    public JbCommentService(AppDbContext context, IJbCardFinder cards, IJbChanges changes)
     {
         _context = context;
         _cards = cards;
-        _log = log;
+        _changes = changes;
     }
 
     public async Task<JbFeedDto?> FeedAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default)
@@ -68,9 +68,10 @@ public class JbCommentService : IJbCommentService
         for (var i = 0; i < data.Attachments.Count; i++)
             comment.Attachments.Add(JbLinks.Create(cardId, comment.Id, data.Attachments[i], i));
         _context.JbComments.Add(comment);
-        _log.Add(viewer, card, JbActivityKind.Comment, "commented");
+        _changes.Add(viewer, card, JbActivityKind.Comment, "commented", comment.Id);
+        _changes.Notify(viewer, card, JbNotificationKind.Tag, comment.MentionIds, "tagged you", comment.Id);
         card.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return ToDto(comment);
     }
 
@@ -79,10 +80,13 @@ public class JbCommentService : IJbCommentService
         var comment = await LoadOwnAsync(viewer, commentId, cancellationToken);
         if (comment is null) return null;
 
+        var before = comment.MentionIds;
         comment.Body = CleanBody(data.Body, comment.Attachments.Count > 0);
         comment.MentionIds = await KnownPeopleAsync(data.MentionIds, cancellationToken);
         comment.EditedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync(cancellationToken);
+        var card = await _context.JbCards.FirstAsync(c => c.Id == comment.CardId, cancellationToken);
+        _changes.Notify(viewer, card, JbNotificationKind.Tag, comment.MentionIds.Except(before), "tagged you", comment.Id);
+        await _changes.SaveAsync(cancellationToken);
         return ToDto(comment);
     }
 
@@ -92,7 +96,7 @@ public class JbCommentService : IJbCommentService
         if (comment is null) return false;
 
         _context.JbComments.Remove(comment);
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return true;
     }
 
@@ -106,7 +110,7 @@ public class JbCommentService : IJbCommentService
         var mine = comment.Reactions.FirstOrDefault(r => r.PersonId == viewer.PersonId && r.Emoji == value);
         if (mine is null) comment.Reactions.Add(new JbReaction { CommentId = commentId, PersonId = viewer.PersonId, Emoji = value });
         else comment.Reactions.Remove(mine);
-        await _context.SaveChangesAsync(cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
         return ToDto(comment);
     }
 

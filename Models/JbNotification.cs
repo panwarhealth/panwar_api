@@ -13,6 +13,7 @@ public class JbNotification
     public Guid? ActorId { get; set; }
     public required string Text { get; set; }
     public DateOnly? ReminderOn { get; set; }
+    public bool InBell { get; set; }
     public bool Email { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ReadAt { get; set; }

@@ -237,3 +237,25 @@ public sealed record JbLogRowDto(Guid Id, DateTime At, Guid? PersonId, string? P
 public sealed record JbLogPageDto(IReadOnlyList<JbLogRowDto> Rows, string? Next);
 
 public sealed record JbLogQuery(Guid? PersonId, JbActivityKind? Kind, DateOnly? From, DateOnly? To, string? Search, string? Cursor);
+
+public sealed record JbBellItemDto(
+    Guid Id,
+    JbNotificationKind Kind,
+    Guid CardId,
+    string CardLabel,
+    JbClientDto? Client,
+    Guid? ActorId,
+    string Text,
+    Guid? CommentId,
+    string? Quote,
+    DateTime CreatedAt,
+    bool Read);
+
+public sealed record JbBellDto(int UnreadMentions, int UnreadAll, IReadOnlyList<JbBellItemDto> Items);
+
+public sealed record JbNotifySettingDto(JbNotificationKind Kind, bool Bell, bool Email);
+
+public class JbNotifySettingsRequest
+{
+    public List<JbNotifySettingDto> Settings { get; set; } = [];
+}
