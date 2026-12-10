@@ -21,7 +21,8 @@ public sealed record JbTileDto(
     int CommentCount,
     IReadOnlyList<Guid> PersonIds,
     IReadOnlyList<string> Tags,
-    IReadOnlyList<Guid> MirrorListIds);
+    IReadOnlyList<Guid> MirrorListIds,
+    bool Archived);
 
 public sealed record JbListDto(Guid Id, string Name, Guid? PersonId, int SortOrder);
 
@@ -259,3 +260,13 @@ public class JbNotifySettingsRequest
 {
     public List<JbNotifySettingDto> Settings { get; set; } = [];
 }
+
+public sealed record JbDueStepDto(Guid Id, string Text, DateOnly DueDate, Guid CardId, string? Code, string CardTitle, JbClientDto? Client);
+
+public sealed record JbMeDto(
+    IReadOnlyList<JbDueStepDto> Due,
+    IReadOnlyList<JbTileDto> InMyList,
+    IReadOnlyList<JbTileDto> MyStepsElsewhere,
+    IReadOnlyList<JbTileDto> Following);
+
+public sealed record JbCalendarItemDto(Guid StepId, string Text, DateOnly DueDate, bool Done, Guid? PersonId, Guid CardId, string? Code, JbClientDto? Client);

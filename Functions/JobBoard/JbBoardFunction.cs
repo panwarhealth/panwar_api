@@ -23,6 +23,12 @@ public class JbBoardFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/board")] HttpRequestData req, FunctionContext context)
         => JbHttp.Staff(req, context, _viewers, async (viewer, ct) => await req.JsonAsync(await _board.GetAsync(viewer, ct)));
 
+    [Function("JbSearch")]
+    public Task<HttpResponseData> Search(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/search")] HttpRequestData req, FunctionContext context)
+        => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
+            await req.JsonAsync(new { cards = await _board.SearchAsync(viewer, req.Query["q"] ?? "", ct) }));
+
     [Function("JbSetLook")]
     public Task<HttpResponseData> SetLook(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "jb/me/look")] HttpRequestData req, FunctionContext context)

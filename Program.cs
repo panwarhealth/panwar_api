@@ -153,6 +153,9 @@ var host = new HostBuilder()
         services.AddScoped<IJbBellService, JbBellService>();
         services.AddScoped<IJbReminderService, JbReminderService>();
         services.AddScoped<IJbEmailService, JbEmailService>();
+        services.AddScoped<IJbMeService, JbMeService>();
+        services.AddScoped<IJbCalendarService, JbCalendarService>();
+        services.AddScoped<IJbExportService, JbExportService>();
 
         services.AddScoped<IPlacementWriteService, PlacementWriteService>();
         services.AddScoped<IEducationWriteService, EducationWriteService>();

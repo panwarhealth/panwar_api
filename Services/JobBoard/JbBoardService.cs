@@ -11,10 +11,13 @@ public interface IJbBoardService
 {
     Task<JbBoardDto> GetAsync(JbViewer viewer, CancellationToken cancellationToken = default);
     Task SetLookAsync(JbViewer viewer, JbLook look, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<JbTileDto>> SearchAsync(JbViewer viewer, string query, CancellationToken cancellationToken = default);
 }
 
 public class JbBoardService : IJbBoardService
 {
+    private const int MaxSearch = 200;
+
     private readonly AppDbContext _context;
     private readonly IJbPeopleService _people;
 
@@ -46,6 +49,19 @@ public class JbBoardService : IJbBoardService
             cards.OrderBy(c => c.SortOrder).ToList(), await _people.ListAsync(cancellationToken));
     }
 
+    public async Task<IReadOnlyList<JbTileDto>> SearchAsync(JbViewer viewer, string query, CancellationToken cancellationToken = default)
+    {
+        var text = query.Trim().ToLower();
+        if (text.Length == 0) return [];
+        var matches = _context.JbCards.AsNoTracking()
+            .Where(c => !c.IsTemplate)
+            .VisibleTo(viewer)
+            .Where(c => (c.Code != null && c.Code.ToLower().Contains(text)) || c.Title.ToLower().Contains(text)
+                || c.Tags.Any(t => t.Tag.Name.ToLower() == text));
+        return await JbTiles.Query(matches.OrderBy(c => c.Archived).ThenByDescending(c => c.UpdatedAt).Take(MaxSearch), TsCalendar.Today)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task SetLookAsync(JbViewer viewer, JbLook look, CancellationToken cancellationToken = default)
     {
         var setting = await _context.JbPersonSettings.FirstOrDefaultAsync(s => s.PersonId == viewer.PersonId, cancellationToken);
@@ -75,5 +91,6 @@ public static class JbTiles
             c.Comments.Count(),
             c.Steps.Where(s => s.DoneAt == null && s.PersonId != null).Select(s => s.PersonId!.Value).Distinct().ToList(),
             c.Tags.Select(t => t.Tag.Name).OrderBy(n => n).ToList(),
-            c.Mirrors.Select(m => m.ListId).ToList()));
+            c.Mirrors.Select(m => m.ListId).ToList(),
+            c.Archived));
 }
