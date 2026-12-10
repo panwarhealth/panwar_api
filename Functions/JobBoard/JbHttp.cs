@@ -33,5 +33,12 @@ public static class JbHttp
         {
             return await req.JsonAsync(new { error = ex.Message }, HttpStatusCode.BadRequest);
         }
+        catch (JbNoAccessException)
+        {
+            return await req.JsonAsync(new { error = "You don't have access to this card." }, HttpStatusCode.Forbidden);
+        }
     }
+
+    public static Task<HttpResponseData> NoContentOrNotFound(HttpRequestData req, bool found)
+        => found ? Task.FromResult(req.CreateResponse(HttpStatusCode.NoContent)) : req.NotFoundJsonAsync();
 }

@@ -14,6 +14,9 @@
     <Compile Remove="scripts\**\*.cs" />
     <None Remove="scripts\**\*" />
     <EmbeddedResource Remove="scripts\**\*" />
+    <Compile Remove="tests\**\*.cs" />
+    <None Remove="tests\**\*" />
+    <EmbeddedResource Remove="tests\**\*" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

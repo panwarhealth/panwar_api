@@ -140,6 +140,10 @@ var host = new HostBuilder()
         services.AddScoped<IJbViewerService, JbViewerService>();
         services.AddScoped<IJbPeopleService, JbPeopleService>();
         services.AddScoped<IJbBoardService, JbBoardService>();
+        services.AddScoped<IJbActivityLog, JbActivityLog>();
+        services.AddScoped<IJbCardFinder, JbCardFinder>();
+        services.AddScoped<IJbCardService, JbCardService>();
+        services.AddScoped<IJbStepService, JbStepService>();
 
         services.AddScoped<IPlacementWriteService, PlacementWriteService>();
         services.AddScoped<IEducationWriteService, EducationWriteService>();
