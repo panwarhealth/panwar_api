@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Panwar.Api.Data;
 
@@ -16,7 +15,6 @@ public class TsCalendarFeedService : ITsCalendarFeedService
 {
     private const int DaysBack = 60;
     private const int DaysAhead = 730;
-    private const int MaxLine = 74;
 
     private readonly AppDbContext _context;
 
@@ -58,39 +56,14 @@ public class TsCalendarFeedService : ITsCalendarFeedService
             })
             .ToListAsync(cancellationToken);
 
-        var ics = new StringBuilder();
-        void Line(string text)
-        {
-            var rest = text;
-            ics.Append(rest[..Math.Min(MaxLine, rest.Length)]).Append("\r\n");
-            for (rest = rest[Math.Min(MaxLine, rest.Length)..]; rest.Length > 0; rest = rest[Math.Min(MaxLine - 1, rest.Length)..])
-                ics.Append(' ').Append(rest[..Math.Min(MaxLine - 1, rest.Length)]).Append("\r\n");
-        }
-
-        Line("BEGIN:VCALENDAR");
-        Line("VERSION:2.0");
-        Line("PRODID:-//Panwar Health//Timesheets//EN");
-        Line("CALSCALE:GREGORIAN");
-        Line($"X-WR-CALNAME:{Escape($"Schedule - {person.FirstName} {person.LastName}".Trim())}");
+        var ics = new IcsWriter("-//Panwar Health//Timesheets//EN", $"Schedule - {person.FirstName} {person.LastName}".Trim());
         foreach (var b in bookings)
         {
             var hours = Math.Round(b.HoursPerDay, 2).ToString("0.##", CultureInfo.InvariantCulture);
             var summary = b.IsLeave ? b.Title : $"[{b.Code}] {b.Title} ({hours} h/d)";
             var description = string.IsNullOrEmpty(b.Note) ? b.Client : $"{b.Client}\n{b.Note}";
-            Line("BEGIN:VEVENT");
-            Line($"UID:{b.Id}@panwarhealth.com.au");
-            Line($"DTSTAMP:{b.UpdatedAt.ToUniversalTime():yyyyMMdd'T'HHmmss'Z'}");
-            Line($"DTSTART;VALUE=DATE:{b.StartDate:yyyyMMdd}");
-            Line($"DTEND;VALUE=DATE:{b.EndDate.AddDays(1):yyyyMMdd}");
-            Line($"SUMMARY:{Escape(summary)}");
-            Line($"DESCRIPTION:{Escape(description)}");
-            Line("TRANSP:TRANSPARENT");
-            Line("END:VEVENT");
+            ics.AllDayEvent($"{b.Id}@panwarhealth.com.au", b.UpdatedAt, b.StartDate, b.EndDate, summary, description);
         }
-        Line("END:VCALENDAR");
         return ics.ToString();
     }
-
-    private static string Escape(string text)
-        => text.Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace("\r", "").Replace("\n", "\\n");
 }

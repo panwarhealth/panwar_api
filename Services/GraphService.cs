@@ -168,22 +168,22 @@ public class GraphService : IGraphService
         }
     }
 
-    public async Task<List<string>> GetFolderNamesAsync(string siteId, string folderPath, CancellationToken cancellationToken = default)
+    public async Task<List<GraphDriveItem>> GetChildrenAsync(string siteId, string folderPath, CancellationToken cancellationToken = default)
     {
         var token = await GetTokenAsync(cancellationToken);
         var encodedPath = string.Join('/', folderPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
-        var url = $"https://graph.microsoft.com/v1.0/sites/{siteId}/drive/root:/{encodedPath}:/children?$select=name,folder&$top=999";
+        var url = $"https://graph.microsoft.com/v1.0/sites/{siteId}/drive/root:/{encodedPath}:/children?$select=name,folder,webUrl,size,lastModifiedDateTime&$top=999";
 
-        var names = new List<string>();
+        var items = new List<GraphDriveItem>();
         while (!string.IsNullOrEmpty(url))
         {
             var json = await GraphGetAsync(token, url, cancellationToken);
             var result = JsonSerializer.Deserialize<GraphListResponse<GraphDriveItemDto>>(json, JsonOptions);
             if (result?.Value is not null)
-                names.AddRange(result.Value.Where(i => i.Folder is not null).Select(i => i.Name));
+                items.AddRange(result.Value.Select(i => new GraphDriveItem(i.Name, i.WebUrl, i.Folder is not null, i.Size, i.LastModifiedDateTime)));
             url = result?.OdataNextLink;
         }
-        return names;
+        return items;
     }
 
     // Scans appRoleAssignedTo to recover an existing assignment id (small staff set, scan is fine).
@@ -307,6 +307,9 @@ public class GraphService : IGraphService
     private class GraphDriveItemDto
     {
         public string Name { get; set; } = "";
+        public string WebUrl { get; set; } = "";
+        public long Size { get; set; }
+        public DateTime? LastModifiedDateTime { get; set; }
         public JsonElement? Folder { get; set; }
     }
 

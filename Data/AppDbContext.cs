@@ -76,6 +76,25 @@ public class AppDbContext : DbContext
     public DbSet<TsReportSchedule> TsReportSchedules { get; set; } = null!;
     public DbSet<TsPersonManager> TsPersonManagers { get; set; } = null!;
 
+    public DbSet<JbList> JbLists { get; set; } = null!;
+    public DbSet<JbCard> JbCards { get; set; } = null!;
+    public DbSet<JbCardMirror> JbCardMirrors { get; set; } = null!;
+    public DbSet<JbStep> JbSteps { get; set; } = null!;
+    public DbSet<JbComment> JbComments { get; set; } = null!;
+    public DbSet<JbReaction> JbReactions { get; set; } = null!;
+    public DbSet<JbLink> JbLinks { get; set; } = null!;
+    public DbSet<JbTag> JbTags { get; set; } = null!;
+    public DbSet<JbCardTag> JbCardTags { get; set; } = null!;
+    public DbSet<JbCardAccess> JbCardAccess { get; set; } = null!;
+    public DbSet<JbCardFollower> JbCardFollowers { get; set; } = null!;
+    public DbSet<JbCardView> JbCardViews { get; set; } = null!;
+    public DbSet<JbActivity> JbActivities { get; set; } = null!;
+    public DbSet<JbNotification> JbNotifications { get; set; } = null!;
+    public DbSet<JbNotifySetting> JbNotifySettings { get; set; } = null!;
+    public DbSet<JbTemplate> JbTemplates { get; set; } = null!;
+    public DbSet<JbTemplateStep> JbTemplateSteps { get; set; } = null!;
+    public DbSet<JbPersonSetting> JbPersonSettings { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -122,6 +141,7 @@ public class AppDbContext : DbContext
         ConfigureXmasScore(modelBuilder);
         ConfigureEdm(modelBuilder);
         ConfigureTimesheets(modelBuilder);
+        ConfigureJobBoard(modelBuilder);
     }
 
     private static void ConfigureTimesheets(ModelBuilder modelBuilder)
@@ -132,6 +152,8 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.CodePrefix).HasMaxLength(10);
+            entity.Property(e => e.Color).HasMaxLength(7);
+            entity.Property(e => e.LogoUrl).HasMaxLength(1000);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(e => e.HarvestId).IsUnique();
@@ -187,6 +209,9 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Code).IsRequired().HasMaxLength(40);
             entity.Property(e => e.Title).IsRequired().HasMaxLength(300);
             entity.Property(e => e.TrelloCardUrl).HasMaxLength(500);
+            entity.Property(e => e.QuoteNumber).HasMaxLength(60);
+            entity.Property(e => e.PoNumber).HasMaxLength(60);
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(60);
             entity.Property(e => e.Color).HasMaxLength(16);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
@@ -314,6 +339,213 @@ public class AppDbContext : DbContext
         });
     }
 
+
+    private static void ConfigureJobBoard(ModelBuilder modelBuilder)
+    {
+        foreach (var type in new[]
+        {
+            typeof(JbList), typeof(JbCard), typeof(JbStep), typeof(JbComment), typeof(JbLink), typeof(JbTag),
+            typeof(JbActivity), typeof(JbNotification), typeof(JbTemplate), typeof(JbTemplateStep)
+        })
+            modelBuilder.Entity(type).Property(nameof(JbCard.Id)).ValueGeneratedNever();
+
+        modelBuilder.Entity<JbList>(entity =>
+        {
+            entity.ToTable("jb_list");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.TrelloId).HasMaxLength(32);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => e.TrelloId).IsUnique();
+        });
+
+        modelBuilder.Entity<JbCard>(entity =>
+        {
+            entity.ToTable("jb_card");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).HasMaxLength(40);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.Description).IsRequired();
+            entity.Property(e => e.TrelloId).HasMaxLength(32);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasOne(e => e.List).WithMany(l => l.Cards).HasForeignKey(e => e.ListId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Client).WithMany().HasForeignKey(e => e.ClientId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Job).WithMany().HasForeignKey(e => e.JobId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedById).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => new { e.ListId, e.SortOrder });
+            entity.HasIndex(e => e.JobId).IsUnique();
+            entity.HasIndex(e => e.TrelloId).IsUnique();
+        });
+
+        modelBuilder.Entity<JbCardMirror>(entity =>
+        {
+            entity.ToTable("jb_card_mirror");
+            entity.HasKey(e => new { e.CardId, e.ListId });
+            entity.HasOne(e => e.Card).WithMany(c => c.Mirrors).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.List).WithMany().HasForeignKey(e => e.ListId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<JbStep>(entity =>
+        {
+            entity.ToTable("jb_step");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Text).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.TrelloId).HasMaxLength(32);
+            entity.HasOne(e => e.Card).WithMany(c => c.Steps).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.DoneBy).WithMany().HasForeignKey(e => e.DoneById).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => new { e.CardId, e.SortOrder });
+            entity.HasIndex(e => new { e.PersonId, e.DueDate });
+            entity.HasIndex(e => e.DueDate);
+            entity.HasIndex(e => e.TrelloId).IsUnique();
+        });
+
+        modelBuilder.Entity<JbComment>(entity =>
+        {
+            entity.ToTable("jb_comment");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.AuthorName).HasMaxLength(200);
+            entity.Property(e => e.Body).IsRequired();
+            entity.Property(e => e.TrelloId).HasMaxLength(32);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasOne(e => e.Card).WithMany(c => c.Comments).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => new { e.CardId, e.CreatedAt });
+            entity.HasIndex(e => e.TrelloId).IsUnique();
+        });
+
+        modelBuilder.Entity<JbReaction>(entity =>
+        {
+            entity.ToTable("jb_reaction");
+            entity.HasKey(e => new { e.CommentId, e.PersonId, e.Emoji });
+            entity.Property(e => e.Emoji).HasMaxLength(16);
+            entity.HasOne(e => e.Comment).WithMany(c => c.Reactions).HasForeignKey(e => e.CommentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<JbLink>(entity =>
+        {
+            entity.ToTable("jb_link");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(300);
+            entity.Property(e => e.Url).IsRequired().HasMaxLength(2000);
+            entity.Property(e => e.TrelloId).HasMaxLength(32);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasOne(e => e.Card).WithMany(c => c.Links).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Comment).WithMany(c => c.Attachments).HasForeignKey(e => e.CommentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.CardId);
+            entity.HasIndex(e => e.TrelloId).IsUnique();
+        });
+
+        modelBuilder.Entity<JbTag>(entity =>
+        {
+            entity.ToTable("jb_tag");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(60);
+            entity.HasIndex(e => e.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<JbCardTag>(entity =>
+        {
+            entity.ToTable("jb_card_tag");
+            entity.HasKey(e => new { e.CardId, e.TagId });
+            entity.HasOne(e => e.Card).WithMany(c => c.Tags).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Tag).WithMany(t => t.Cards).HasForeignKey(e => e.TagId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.TagId);
+        });
+
+        modelBuilder.Entity<JbCardAccess>(entity =>
+        {
+            entity.ToTable("jb_card_access");
+            entity.HasKey(e => new { e.CardId, e.PersonId });
+            entity.HasOne(e => e.Card).WithMany(c => c.Access).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.PersonId);
+        });
+
+        modelBuilder.Entity<JbCardFollower>(entity =>
+        {
+            entity.ToTable("jb_card_follower");
+            entity.HasKey(e => new { e.CardId, e.PersonId });
+            entity.HasOne(e => e.Card).WithMany(c => c.Followers).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.PersonId);
+        });
+
+        modelBuilder.Entity<JbCardView>(entity =>
+        {
+            entity.ToTable("jb_card_view");
+            entity.HasKey(e => new { e.CardId, e.PersonId });
+            entity.HasOne(e => e.Card).WithMany().HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<TsPerson>().WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.PersonId);
+        });
+
+        modelBuilder.Entity<JbActivity>(entity =>
+        {
+            entity.ToTable("jb_activity");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.CardLabel).IsRequired().HasMaxLength(560);
+            entity.Property(e => e.Text).IsRequired().HasMaxLength(1000);
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Card).WithMany().HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => new { e.At, e.Id }).IsDescending();
+            entity.HasIndex(e => new { e.CardId, e.At });
+        });
+
+        modelBuilder.Entity<JbNotification>(entity =>
+        {
+            entity.ToTable("jb_notification");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Text).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Card).WithMany().HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.PersonId, e.CreatedAt });
+            entity.HasIndex(e => new { e.StepId, e.PersonId, e.ReminderOn }).IsUnique();
+            entity.HasIndex(e => e.CreatedAt).HasFilter("\"Email\" AND \"ReadAt\" IS NULL AND \"EmailedAt\" IS NULL");
+        });
+
+        modelBuilder.Entity<JbNotifySetting>(entity =>
+        {
+            entity.ToTable("jb_notify_setting");
+            entity.HasKey(e => new { e.PersonId, e.Kind });
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.HasOne<TsPerson>().WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<JbTemplate>(entity =>
+        {
+            entity.ToTable("jb_template");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+        });
+
+        modelBuilder.Entity<JbTemplateStep>(entity =>
+        {
+            entity.ToTable("jb_template_step");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Text).IsRequired().HasMaxLength(500);
+            entity.HasOne(e => e.Template).WithMany(t => t.Steps).HasForeignKey(e => e.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.TemplateId, e.SortOrder });
+        });
+
+        modelBuilder.Entity<JbPersonSetting>(entity =>
+        {
+            entity.ToTable("jb_person_setting");
+            entity.HasKey(e => e.PersonId);
+            entity.Property(e => e.Look).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.CalendarToken).HasMaxLength(64);
+            entity.HasOne<TsPerson>().WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.CalendarToken).IsUnique();
+        });
+    }
 
     private static void ConfigureEdm(ModelBuilder modelBuilder)
     {
