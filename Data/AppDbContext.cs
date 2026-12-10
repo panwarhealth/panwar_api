@@ -342,6 +342,13 @@ public class AppDbContext : DbContext
 
     private static void ConfigureJobBoard(ModelBuilder modelBuilder)
     {
+        foreach (var type in new[]
+        {
+            typeof(JbList), typeof(JbCard), typeof(JbStep), typeof(JbComment), typeof(JbLink), typeof(JbTag),
+            typeof(JbActivity), typeof(JbNotification), typeof(JbTemplate), typeof(JbTemplateStep)
+        })
+            modelBuilder.Entity(type).Property(nameof(JbCard.Id)).ValueGeneratedNever();
+
         modelBuilder.Entity<JbList>(entity =>
         {
             entity.ToTable("jb_list");

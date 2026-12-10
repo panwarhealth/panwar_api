@@ -43,8 +43,7 @@ public class JbExportService : IJbExportService
             .Select(c => new
             {
                 c.Id, c.Code, c.Title, c.Description, c.UpdatedAt, c.ListId, ListName = c.List.Name,
-                Members = c.Steps.Where(s => s.DoneAt == null && s.PersonId != null)
-                    .Select(s => (s.Person!.FirstName + " " + s.Person.LastName).Trim()).Distinct().ToList(),
+                Members = c.Steps.Where(s => s.DoneAt == null && s.PersonId != null).Select(s => s.PersonId!.Value).ToList(),
                 Steps = c.Steps.OrderBy(s => s.SortOrder).Select(s => new { s.DueDate, Done = s.DoneAt != null }).ToList(),
                 Links = c.Links.OrderBy(l => l.CreatedAt).Select(l => l.Url).ToList(),
                 Comments = c.Comments.Count(),
@@ -52,6 +51,7 @@ public class JbExportService : IJbExportService
             })
             .ToListAsync(cancellationToken);
 
+        var people = await _context.TsPeople.AsNoTracking().ToDictionaryAsync(p => p.Id, TsNames.Full, cancellationToken);
         var portal = _configuration["EMPLOYEE_PORTAL_URL"];
         var csv = new StringBuilder();
         csv.Append(string.Join(',', Columns)).Append('\n');
@@ -65,7 +65,7 @@ public class JbExportService : IJbExportService
                 $"{portal}/app/board?card={c.Id}",
                 c.Description,
                 string.Join(", ", c.Tags),
-                string.Join(", ", c.Members),
+                string.Join(", ", c.Members.Distinct().Select(id => people.GetValueOrDefault(id, ""))),
                 last?.DueDate is { } due ? Iso(due.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)) : "",
                 c.Links.Count.ToString(CultureInfo.InvariantCulture),
                 string.Join(", ", c.Links),

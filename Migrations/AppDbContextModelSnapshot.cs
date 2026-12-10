@@ -1392,7 +1392,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbActivity", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("At")
@@ -1434,7 +1433,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbCard", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<bool>("Archived")
@@ -1595,7 +1593,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbComment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("AuthorName")
@@ -1643,7 +1640,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbLink", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("CardId")
@@ -1689,7 +1685,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbList", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<bool>("Archived")
@@ -1728,7 +1723,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbNotification", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ActorId")
@@ -1857,7 +1851,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbStep", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("CardId")
@@ -1906,7 +1899,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbTag", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<string>("Name")
@@ -1925,7 +1917,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbTemplate", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
@@ -1946,7 +1937,6 @@ namespace Panwar.Api.Migrations
             modelBuilder.Entity("Panwar.Api.Models.JbTemplateStep", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<int>("GapDays")

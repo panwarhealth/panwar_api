@@ -51,27 +51,29 @@ public class JbChanges : IJbChanges
         _pending.Clear();
         var audience = await _people.AudienceAsync(cancellationToken);
         var cardIds = pending.Select(n => n.CardId).Distinct().ToList();
-        var cards = await _context.JbCards.AsNoTracking()
+        var cards = (await _context.JbCards.AsNoTracking()
             .Where(c => cardIds.Contains(c.Id))
             .Select(c => new
             {
                 c.Id,
                 c.IsPrivate,
                 Access = c.Access.Select(a => a.PersonId).ToList(),
-                Followers = c.Mirrors.Select(m => m.List.PersonId)
-                    .Append(c.List.PersonId)
-                    .Concat(c.Steps.Where(s => s.DoneAt == null).Select(s => s.PersonId))
-                    .Concat(c.Followers.Select(f => (Guid?)f.PersonId))
-                    .Where(id => id != null).Select(id => id!.Value).Distinct().ToList()
+                ListPeople = c.Mirrors.Select(m => m.List.PersonId).ToList(),
+                ListPerson = c.List.PersonId,
+                Steps = c.Steps.Select(st => new JbStep { Text = st.Text, PersonId = st.PersonId, DoneAt = st.DoneAt }).ToList(),
+                Added = c.Followers.Select(f => f.PersonId).ToList()
             })
-            .ToDictionaryAsync(c => c.Id, cancellationToken);
+            .ToListAsync(cancellationToken))
+            .ToDictionary(c => c.Id, c => new JbCardAudience(
+                c.IsPrivate,
+                c.Access,
+                JbFollowRules.Followers(c.ListPeople.Prepend(c.ListPerson), c.Steps, c.Added).Select(f => f.PersonId).ToList()));
 
         var rows = pending.GroupBy(n => n.CardId)
             .Where(g => cards.ContainsKey(g.Key))
             .SelectMany(g =>
             {
-                var card = cards[g.Key];
-                return JbRecipients.Pick(g.ToList(), new JbCardAudience(card.IsPrivate, card.Access, card.Followers), audience);
+                return JbRecipients.Pick(g.ToList(), cards[g.Key], audience);
             })
             .ToList();
         if (rows.Count == 0) return;
