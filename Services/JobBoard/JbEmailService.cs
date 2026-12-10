@@ -37,7 +37,7 @@ public class JbEmailService : IJbEmailService
             .Where(n => n.Email && n.ReadAt == null && n.EmailedAt == null && n.CreatedAt <= cutoff)
             .Include(n => n.Person)
             .Include(n => n.Actor)
-            .Include(n => n.Card)
+            .Include(n => n.Card).ThenInclude(c => c.Access)
             .OrderBy(n => n.CreatedAt)
             .ToListAsync(cancellationToken);
         if (due.Count == 0) return 0;
@@ -54,7 +54,11 @@ public class JbEmailService : IJbEmailService
                 continue;
             }
 
-            var items = group.ToList();
+            var isAdmin = audience[person.Id];
+            var hidden = group.Where(n => n.Card.IsPrivate && !isAdmin && n.Card.Access.All(a => a.PersonId != person.Id)).ToList();
+            foreach (var n in hidden) n.EmailedAt = now;
+            var items = group.Except(hidden).ToList();
+            if (items.Count == 0) continue;
             var subject = items.Count == 1
                 ? $"{Line(items[0].Actor?.FirstName, items[0].Text)} on {Label(items[0].Card.Code, items[0].Card.Title)}"
                 : $"You have {items.Count} unread job board notifications";

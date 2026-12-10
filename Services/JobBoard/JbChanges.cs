@@ -14,11 +14,9 @@ public interface IJbChanges
 
 public class JbChanges : IJbChanges
 {
-    private sealed record Notice(Guid ActorId, Guid CardId, JbNotificationKind Kind, IReadOnlyList<Guid> To, string Text, Guid? CommentId, Guid? StepId);
-
     private readonly AppDbContext _context;
     private readonly IJbPeopleService _people;
-    private readonly List<Notice> _pending = [];
+    private readonly List<JbNotice> _pending = [];
 
     public JbChanges(AppDbContext context, IJbPeopleService people)
     {
@@ -38,11 +36,11 @@ public class JbChanges : IJbChanges
             CardLabel = JbCardLabel.Of(card),
             Text = text
         });
-        if (TellsFollowers(kind, text)) _pending.Add(new Notice(viewer.PersonId, card.Id, JbNotificationKind.Follow, [], text, commentId, null));
+        if (TellsFollowers(kind, text)) _pending.Add(new JbNotice(viewer.PersonId, card.Id, JbNotificationKind.Follow, [], text, commentId, null));
     }
 
     public void Notify(JbViewer viewer, JbCard card, JbNotificationKind kind, IEnumerable<Guid> to, string text, Guid? commentId = null, Guid? stepId = null)
-        => _pending.Add(new Notice(viewer.PersonId, card.Id, kind, to.Distinct().ToList(), text, commentId, stepId));
+        => _pending.Add(new JbNotice(viewer.PersonId, card.Id, kind, to.Distinct().ToList(), text, commentId, stepId));
 
     public async Task SaveAsync(CancellationToken cancellationToken = default)
     {
@@ -68,25 +66,14 @@ public class JbChanges : IJbChanges
             })
             .ToDictionaryAsync(c => c.Id, cancellationToken);
 
-        var rows = new List<(Guid PersonId, Notice Notice)>();
-        foreach (var group in pending.GroupBy(n => n.CardId))
-        {
-            if (!cards.TryGetValue(group.Key, out var card)) continue;
-            bool CanSee(Guid personId, Guid actorId)
-                => personId != actorId && audience.TryGetValue(personId, out var isAdmin) && (!card.IsPrivate || isAdmin || card.Access.Contains(personId));
-
-            var direct = group.Where(n => n.Kind != JbNotificationKind.Follow).ToList();
-            var told = new HashSet<Guid>();
-            foreach (var notice in direct)
-                foreach (var personId in notice.To.Where(id => CanSee(id, notice.ActorId)))
-                {
-                    told.Add(personId);
-                    rows.Add((personId, notice));
-                }
-            foreach (var notice in group.Where(n => n.Kind == JbNotificationKind.Follow))
-                foreach (var personId in card.Followers.Where(id => !told.Contains(id) && CanSee(id, notice.ActorId)))
-                    rows.Add((personId, notice));
-        }
+        var rows = pending.GroupBy(n => n.CardId)
+            .Where(g => cards.ContainsKey(g.Key))
+            .SelectMany(g =>
+            {
+                var card = cards[g.Key];
+                return JbRecipients.Pick(g.ToList(), new JbCardAudience(card.IsPrivate, card.Access, card.Followers), audience);
+            })
+            .ToList();
         if (rows.Count == 0) return;
 
         var people = rows.Select(r => r.PersonId).Distinct().ToList();
@@ -121,6 +108,8 @@ public class JbChanges : IJbChanges
     private static bool TellsFollowers(JbActivityKind kind, string text)
         => kind != JbActivityKind.Ticked && text != JbActivityText.EditedDetails;
 }
+
+public sealed record JbNotice(Guid ActorId, Guid CardId, JbNotificationKind Kind, IReadOnlyList<Guid> To, string Text, Guid? CommentId, Guid? StepId);
 
 public static class JbActivityText
 {

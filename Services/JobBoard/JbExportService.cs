@@ -47,7 +47,8 @@ public class JbExportService : IJbExportService
                     .Select(s => (s.Person!.FirstName + " " + s.Person.LastName).Trim()).Distinct().ToList(),
                 Steps = c.Steps.OrderBy(s => s.SortOrder).Select(s => new { s.DueDate, Done = s.DoneAt != null }).ToList(),
                 Links = c.Links.OrderBy(l => l.CreatedAt).Select(l => l.Url).ToList(),
-                Comments = c.Comments.Count()
+                Comments = c.Comments.Count(),
+                Tags = c.Tags.Select(t => t.Tag.Name).OrderBy(n => n).ToList()
             })
             .ToListAsync(cancellationToken);
 
@@ -63,7 +64,7 @@ public class JbExportService : IJbExportService
                 string.IsNullOrEmpty(c.Code) ? c.Title : $"{c.Code} | {c.Title}",
                 $"{portal}/app/board?card={c.Id}",
                 c.Description,
-                "",
+                string.Join(", ", c.Tags),
                 string.Join(", ", c.Members),
                 last?.DueDate is { } due ? Iso(due.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)) : "",
                 c.Links.Count.ToString(CultureInfo.InvariantCulture),
