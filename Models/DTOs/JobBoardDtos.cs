@@ -115,3 +115,76 @@ public sealed record JbShiftPromptDto(Guid StepId, string StepText, int Days, in
 public sealed record JbMovePromptDto(Guid ListId, string ListName);
 
 public sealed record JbStepResultDto(IReadOnlyList<JbStepDto> Steps, JbShiftPromptDto? Shift, JbMovePromptDto? Move);
+
+public sealed record JbReactionDto(string Emoji, IReadOnlyList<Guid> PersonIds);
+
+public sealed record JbCommentDto(
+    Guid Id,
+    Guid? PersonId,
+    string? AuthorName,
+    string Body,
+    IReadOnlyList<Guid> MentionIds,
+    DateTime CreatedAt,
+    DateTime? EditedAt,
+    IReadOnlyList<JbReactionDto> Reactions,
+    IReadOnlyList<JbLinkDto> Attachments);
+
+public sealed record JbCardActivityDto(Guid Id, DateTime At, Guid? PersonId, string Text);
+
+public sealed record JbFeedDto(IReadOnlyList<JbCommentDto> Comments, IReadOnlyList<JbCardActivityDto> Activity);
+
+public class JbLinkWrite
+{
+    public string Title { get; set; } = "";
+    public string Url { get; set; } = "";
+}
+
+public class JbCommentWriteRequest
+{
+    public string Body { get; set; } = "";
+    public List<Guid> MentionIds { get; set; } = [];
+    public List<JbLinkWrite> Attachments { get; set; } = [];
+}
+
+public class JbReactRequest
+{
+    public string Emoji { get; set; } = "";
+}
+
+public sealed record JbTagDto(string Name, int Cards);
+
+public class JbTagRequest
+{
+    public string Name { get; set; } = "";
+}
+
+public class JbLinkJobRequest
+{
+    public Guid? JobId { get; set; }
+}
+
+public class JbToggleRequest
+{
+    public bool On { get; set; }
+}
+
+public class JbPersonRequest
+{
+    public Guid PersonId { get; set; }
+}
+
+public class JbListRequest
+{
+    public Guid ListId { get; set; }
+}
+
+public sealed record JbJobOptionDto(Guid Id, string Code, string Title, JbClientDto Client, bool Linked);
+
+public sealed record JbFinanceRowDto(string Task, decimal? Quoted, decimal Used);
+
+public sealed record JbFinancialsDto(
+    JbJobRefDto Job,
+    IReadOnlyList<JbFinanceRowDto> Rows,
+    string? QuoteNumber,
+    string? PoNumber,
+    string? InvoiceNumber);
