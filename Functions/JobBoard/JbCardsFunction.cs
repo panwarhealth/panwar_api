@@ -47,6 +47,17 @@ public class JbCardsFunction
         => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
             await JbHttp.NoContentOrNotFound(req, await _cards.SetArchivedAsync(viewer, cardId, (await req.ReadJsonAsync<JbArchiveRequest>()).Archived, ct)));
 
+    [Function("JbCardTemplates")]
+    public Task<HttpResponseData> CardTemplates(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/card-templates")] HttpRequestData req, FunctionContext context)
+        => JbHttp.Staff(req, context, _viewers, async (_, ct) => await req.JsonAsync(new { templates = await _cards.CardTemplatesAsync(ct) }));
+
+    [Function("JbSetCardTemplate")]
+    public Task<HttpResponseData> SetCardTemplate(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "jb/cards/{cardId:guid}/template")] HttpRequestData req, FunctionContext context, Guid cardId)
+        => JbHttp.Admin(req, context, _viewers, async (viewer, ct) =>
+            await JbHttp.NoContentOrNotFound(req, await _cards.SetIsTemplateAsync(viewer, cardId, (await req.ReadJsonAsync<JbToggleRequest>()).On, ct)));
+
     [Function("JbMarkCardSeen")]
     public Task<HttpResponseData> Seen(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "jb/cards/{cardId:guid}/seen")] HttpRequestData req, FunctionContext context, Guid cardId)

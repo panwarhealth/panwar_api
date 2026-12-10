@@ -14,6 +14,8 @@ public interface IJbCardService
     Task<bool> MoveAsync(JbViewer viewer, Guid cardId, JbCardMoveRequest data, CancellationToken cancellationToken = default);
     Task<bool> SetArchivedAsync(JbViewer viewer, Guid cardId, bool archived, CancellationToken cancellationToken = default);
     Task<bool> MarkSeenAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<JbCardTemplateDto>> CardTemplatesAsync(CancellationToken cancellationToken = default);
+    Task<bool> SetIsTemplateAsync(JbViewer viewer, Guid cardId, bool on, CancellationToken cancellationToken = default);
 }
 
 public class JbCardService : IJbCardService
@@ -86,6 +88,7 @@ public class JbCardService : IJbCardService
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
+        if (data.TemplateCardId is { } templateId) await CopyTemplateAsync(card, templateId, cancellationToken);
         _context.JbCards.Add(card);
         _log.Add(viewer, card, JbActivityKind.Created, "created the card");
         await _context.SaveChangesAsync(cancellationToken);
@@ -166,6 +169,46 @@ public class JbCardService : IJbCardService
         view.SeenAt = DateTime.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<IReadOnlyList<JbCardTemplateDto>> CardTemplatesAsync(CancellationToken cancellationToken = default)
+        => await _context.JbCards.AsNoTracking()
+            .Where(c => c.IsTemplate && !c.Archived)
+            .OrderBy(c => c.Title)
+            .Select(c => new JbCardTemplateDto(c.Id, c.Title, c.Steps.Count()))
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> SetIsTemplateAsync(JbViewer viewer, Guid cardId, bool on, CancellationToken cancellationToken = default)
+    {
+        var card = await _cards.FindAsync(viewer, cardId, cancellationToken);
+        if (card is null) return false;
+        if (card.IsTemplate == on) return true;
+        if (on && card.JobId is not null) throw new JbValidationException("Unlink the Justin job before making this a card template");
+
+        card.IsTemplate = on;
+        card.UpdatedAt = DateTime.UtcNow;
+        _log.Add(viewer, card, JbActivityKind.Edited, on ? "made the card a card template" : "turned the card template back into a card");
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private async Task CopyTemplateAsync(JbCard card, Guid templateId, CancellationToken cancellationToken)
+    {
+        var template = await _context.JbCards.AsNoTracking().AsSplitQuery()
+            .Include(c => c.Steps)
+            .Include(c => c.Links.Where(l => l.CommentId == null))
+            .Include(c => c.Tags)
+            .FirstOrDefaultAsync(c => c.Id == templateId && c.IsTemplate, cancellationToken)
+            ?? throw new JbValidationException("Pick a card template");
+
+        card.Description = template.Description;
+        card.ClientId = template.ClientId;
+        foreach (var step in template.Steps.OrderBy(s => s.SortOrder))
+            card.Steps.Add(new JbStep { Id = Guid.NewGuid(), CardId = card.Id, Text = step.Text, PersonId = step.PersonId, SortOrder = step.SortOrder });
+        foreach (var link in template.Links)
+            card.Links.Add(new JbLink { Id = Guid.NewGuid(), CardId = card.Id, Title = link.Title, Url = link.Url, SortOrder = link.SortOrder, CreatedAt = DateTime.UtcNow });
+        foreach (var tag in template.Tags)
+            card.Tags.Add(new JbCardTag { CardId = card.Id, TagId = tag.TagId });
     }
 
     private async Task<int> NextSortOrderAsync(Guid listId, CancellationToken cancellationToken)

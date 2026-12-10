@@ -68,7 +68,10 @@ public class JbCardCreateRequest
 {
     public Guid ListId { get; set; }
     public string Title { get; set; } = "";
+    public Guid? TemplateCardId { get; set; }
 }
+
+public sealed record JbCardTemplateDto(Guid Id, string Title, int Steps);
 
 public class JbCardEditRequest
 {
@@ -188,3 +191,49 @@ public sealed record JbFinancialsDto(
     string? QuoteNumber,
     string? PoNumber,
     string? InvoiceNumber);
+
+public sealed record JbTemplateStepDto(Guid Id, string Text, int GapDays);
+
+public sealed record JbTemplateDto(Guid Id, string Name, IReadOnlyList<JbTemplateStepDto> Steps);
+
+public class JbTemplateStepWrite
+{
+    public string Text { get; set; } = "";
+    public int GapDays { get; set; }
+}
+
+public class JbTemplateWriteRequest
+{
+    public string Name { get; set; } = "";
+    public List<JbTemplateStepWrite> Steps { get; set; } = [];
+}
+
+public class JbSaveTemplateRequest
+{
+    public string Name { get; set; } = "";
+}
+
+public class JbApplyTemplateRequest
+{
+    public Guid TemplateId { get; set; }
+    public DateOnly StartDate { get; set; }
+}
+
+public sealed record JbAdminListDto(Guid Id, string Name, Guid? PersonId, int SortOrder, bool Archived, int Cards);
+
+public class JbListWriteRequest
+{
+    public string Name { get; set; } = "";
+    public Guid? PersonId { get; set; }
+}
+
+public class JbOrderRequest
+{
+    public List<Guid> Ids { get; set; } = [];
+}
+
+public sealed record JbLogRowDto(Guid Id, DateTime At, Guid? PersonId, string? PersonName, JbActivityKind Kind, string Text, Guid? CardId, string CardLabel);
+
+public sealed record JbLogPageDto(IReadOnlyList<JbLogRowDto> Rows, string? Next);
+
+public sealed record JbLogQuery(Guid? PersonId, JbActivityKind? Kind, DateOnly? From, DateOnly? To, string? Search, string? Cursor);
