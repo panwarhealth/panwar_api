@@ -270,3 +270,7 @@ public sealed record JbMeDto(
     IReadOnlyList<JbTileDto> Following);
 
 public sealed record JbCalendarItemDto(Guid StepId, string Text, DateOnly DueDate, bool Done, Guid? PersonId, Guid CardId, string? Code, JbClientDto? Client);
+
+public sealed record JbFileDto(string Name, string Url, bool IsFolder, long Size, DateTime? LastModified);
+
+public sealed record JbFolderDto(string Url, string Path, IReadOnlyList<JbFileDto> Items);

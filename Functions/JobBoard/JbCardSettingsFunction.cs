@@ -11,9 +11,11 @@ public class JbCardSettingsFunction
     private readonly IJbViewerService _viewers;
     private readonly IJbCardSettingsService _settings;
     private readonly IJbTagService _tags;
+    private readonly IJbSharePointService _sharePoint;
 
-    public JbCardSettingsFunction(IJbViewerService viewers, IJbCardSettingsService settings, IJbTagService tags)
+    public JbCardSettingsFunction(IJbViewerService viewers, IJbCardSettingsService settings, IJbTagService tags, IJbSharePointService sharePoint)
     {
+        _sharePoint = sharePoint;
         _viewers = viewers;
         _settings = settings;
         _tags = tags;
@@ -96,6 +98,12 @@ public class JbCardSettingsFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/cards/{cardId:guid}/financials")] HttpRequestData req, FunctionContext context, Guid cardId)
         => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
             await req.JsonOrNotFoundAsync(await _settings.FinancialsAsync(viewer, cardId, ct)));
+
+    [Function("JbJobFolder")]
+    public Task<HttpResponseData> JobFolder(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/cards/{cardId:guid}/folder")] HttpRequestData req, FunctionContext context, Guid cardId)
+        => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
+            await req.JsonOrNotFoundAsync(await _sharePoint.FolderAsync(viewer, cardId, req.Query["path"], ct)));
 
     [Function("JbListTags")]
     public Task<HttpResponseData> ListTags(
