@@ -12,9 +12,11 @@ public class TsSetupFunction
     private readonly ITsViewerService _viewers;
     private readonly ITsClientService _clients;
     private readonly ITsTaskService _tasks;
+    private readonly ITsHolidayService _holidays;
 
-    public TsSetupFunction(ITsViewerService viewers, ITsClientService clients, ITsTaskService tasks)
+    public TsSetupFunction(ITsViewerService viewers, ITsClientService clients, ITsTaskService tasks, ITsHolidayService holidays)
     {
+        _holidays = holidays;
         _viewers = viewers;
         _clients = clients;
         _tasks = tasks;
@@ -55,4 +57,22 @@ public class TsSetupFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "ts/tasks/{taskId:guid}")] HttpRequestData req, FunctionContext context, Guid taskId)
         => TsHttp.Handle(req, context, _viewers, TsLevel.Manager, async (_, ct) =>
             await TsHttp.OkOrNotFound(req, await _tasks.UpdateAsync(taskId, await TsHttp.Body<TsTaskWriteRequest>(req), ct)));
+
+    [Function("TsListHolidays")]
+    public Task<HttpResponseData> ListHolidays(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "ts/holidays")] HttpRequestData req, FunctionContext context)
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Admin, async (_, ct) =>
+            await TsHttp.Ok(req, new { holidays = await _holidays.ListAsync(ct) }));
+
+    [Function("TsCreateHoliday")]
+    public Task<HttpResponseData> CreateHoliday(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "ts/holidays")] HttpRequestData req, FunctionContext context)
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Admin, async (_, ct) =>
+            await TsHttp.Ok(req, await _holidays.CreateAsync(await TsHttp.Body<TsHolidayWriteRequest>(req), ct), HttpStatusCode.Created));
+
+    [Function("TsDeleteHoliday")]
+    public Task<HttpResponseData> DeleteHoliday(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "ts/holidays/{holidayId:guid}")] HttpRequestData req, FunctionContext context, Guid holidayId)
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Admin, async (_, ct) =>
+            await TsHttp.NoContentOrNotFound(req, await _holidays.DeleteAsync(holidayId, ct)));
 }

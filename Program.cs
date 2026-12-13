@@ -122,6 +122,7 @@ var host = new HostBuilder()
         services.AddScoped<ITsJobService, TsJobService>();
         services.AddScoped<ITsClientService, TsClientService>();
         services.AddScoped<ITsTaskService, TsTaskService>();
+        services.AddScoped<ITsHolidayService, TsHolidayService>();
         services.AddScoped<ITsPeopleService, TsPeopleService>();
         services.AddScoped<ITsTeamService, TsTeamService>();
         services.AddScoped<ITsScheduleService, TsScheduleService>();

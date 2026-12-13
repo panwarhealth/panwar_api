@@ -69,6 +69,7 @@ public class AppDbContext : DbContext
     public DbSet<TsJobPerson> TsJobPeople { get; set; } = null!;
     public DbSet<TsPerson> TsPeople { get; set; } = null!;
     public DbSet<TsCapacityChange> TsCapacityChanges { get; set; } = null!;
+    public DbSet<TsPublicHoliday> TsPublicHolidays { get; set; } = null!;
     public DbSet<TsEntry> TsEntries { get; set; } = null!;
     public DbSet<TsStar> TsStars { get; set; } = null!;
     public DbSet<TsBooking> TsBookings { get; set; } = null!;
@@ -228,6 +229,16 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.ForecastId).IsUnique();
             entity.Property(e => e.CalendarToken).HasMaxLength(64);
             entity.HasIndex(e => e.CalendarToken).IsUnique();
+            entity.Property(e => e.HolidayState).HasMaxLength(3);
+        });
+
+        modelBuilder.Entity<TsPublicHoliday>(entity =>
+        {
+            entity.ToTable("ts_public_holiday");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.State).IsRequired().HasMaxLength(3);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(e => new { e.State, e.Date }).IsUnique();
         });
 
         modelBuilder.Entity<TsCapacityChange>(entity =>

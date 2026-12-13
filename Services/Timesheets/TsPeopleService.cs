@@ -90,6 +90,8 @@ public class TsPeopleService : ITsPeopleService
         if (first.Length == 0 || first.Length > MaxName || last.Length > MaxName) throw new TsValidationException("Name is required");
         if (!data.IsPlaceholder && email is null) throw new TsValidationException("Email is required, it's how they sign in");
         if (email is not null && !email.Contains('@')) throw new TsValidationException("That email doesn't look right");
+        var holidayState = data.IsPlaceholder || string.IsNullOrEmpty(data.HolidayState) ? null : data.HolidayState;
+        if (holidayState is not null && !TsStates.IsValid(holidayState)) throw new TsValidationException("Public holidays must be NSW, VIC or none");
         if (email is not null && await _context.TsPeople.AnyAsync(p => p.Id != person.Id && p.Email == email, cancellationToken))
             throw new TsValidationException($"{email} is already on the team");
 
@@ -100,6 +102,7 @@ public class TsPeopleService : ITsPeopleService
         person.IsContractor = data.IsContractor;
         person.IsPlaceholder = data.IsPlaceholder;
         person.Archived = data.Archived;
+        person.HolidayState = holidayState;
         person.UpdatedAt = DateTime.UtcNow;
 
         List<Guid> managed = data.IsPlaceholder ? [] : data.ManagedPersonIds.Where(id => id != person.Id).Distinct().ToList();
@@ -113,5 +116,5 @@ public class TsPeopleService : ITsPeopleService
     private static TsPersonDto ToDto(TsPerson p)
         => new(p.Id, p.FirstName, p.LastName, p.Email, p.Title, p.IsContractor, p.IsPlaceholder, p.Archived, p.DayHours,
             p.CapacityChanges.OrderBy(c => c.Date).Select(c => new TsCapacityChangeDto(c.Date, c.Hours, c.Note)).ToList(),
-            p.Manages.Select(m => m.PersonId).ToList());
+            p.Manages.Select(m => m.PersonId).ToList(), p.HolidayState);
 }
