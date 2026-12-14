@@ -70,7 +70,7 @@ public class JbCardService : IJbCardService
             seenAt,
             steps.Select(JbSteps.ToDto).ToList(),
             card.Tags.Select(t => t.Tag.Name).Order().ToList(),
-            card.Links.OrderBy(l => l.SortOrder).Select(l => new JbLinkDto(l.Id, l.Title, l.Url)).ToList(),
+            card.Links.OrderBy(l => l.SortOrder).Select(JbLinks.ToDto).ToList(),
             card.Access.Select(a => a.PersonId).ToList(),
             JbFollowRules.Followers(
                 card.Mirrors.Select(m => m.List.PersonId).Prepend(card.List.PersonId), steps, card.Followers.Select(f => f.PersonId)),

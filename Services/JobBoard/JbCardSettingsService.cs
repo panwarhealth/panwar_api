@@ -1,3 +1,4 @@
+using Panwar.Api.Infrastructure.CloudflareR2;
 using Microsoft.EntityFrameworkCore;
 using Panwar.Api.Data;
 using Panwar.Api.Models;
@@ -18,6 +19,7 @@ public interface IJbCardSettingsService
     Task<bool> SetMirrorAsync(JbViewer viewer, Guid cardId, Guid listId, bool on, CancellationToken cancellationToken = default);
     Task<bool> AddLinkAsync(JbViewer viewer, Guid cardId, JbLinkWrite data, CancellationToken cancellationToken = default);
     Task<bool> RemoveLinkAsync(JbViewer viewer, Guid cardId, Guid linkId, CancellationToken cancellationToken = default);
+    Task<string?> FileUrlAsync(JbViewer viewer, Guid cardId, Guid linkId, CancellationToken cancellationToken = default);
     Task<JbFinancialsDto?> FinancialsAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default);
 }
 
@@ -28,12 +30,14 @@ public class JbCardSettingsService : IJbCardSettingsService
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
     private readonly IJbChanges _changes;
+    private readonly ICloudflareR2Service _files;
 
-    public JbCardSettingsService(AppDbContext context, IJbCardFinder cards, IJbChanges changes)
+    public JbCardSettingsService(AppDbContext context, IJbCardFinder cards, IJbChanges changes, ICloudflareR2Service files)
     {
         _context = context;
         _cards = cards;
         _changes = changes;
+        _files = files;
     }
 
     public async Task<IReadOnlyList<JbJobOptionDto>> FindJobsAsync(string query, CancellationToken cancellationToken = default)
@@ -180,7 +184,17 @@ public class JbCardSettingsService : IJbCardSettingsService
         if (link is null) return false;
         _context.JbLinks.Remove(link);
         _changes.Add(viewer, card, JbActivityKind.Edited, $"removed the link {link.Title}");
-        return await SaveAsync(card, cancellationToken);
+        var saved = await SaveAsync(card, cancellationToken);
+        if (saved && link.FileKey is not null) await _files.DeleteAsync(link.FileKey, cancellationToken);
+        return saved;
+    }
+
+    public async Task<string?> FileUrlAsync(JbViewer viewer, Guid cardId, Guid linkId, CancellationToken cancellationToken = default)
+    {
+        if (await _cards.FindAsync(viewer, cardId, cancellationToken) is null) return null;
+        var link = await _context.JbLinks.AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == linkId && l.CardId == cardId && l.FileKey != null, cancellationToken);
+        return link is null ? null : await _files.GenerateDownloadUrlAsync(link.FileKey!, link.Title, cancellationToken);
     }
 
     public async Task<JbFinancialsDto?> FinancialsAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default)

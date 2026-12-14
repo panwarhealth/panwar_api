@@ -69,5 +69,11 @@ public static class JbTrelloRules
     public static DateTime CreatedAt(string trelloId)
         => DateTimeOffset.FromUnixTimeSeconds(long.Parse(trelloId[..8], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).UtcDateTime;
 
+    public static string FileKey(string attachmentId, string fileName)
+    {
+        var safe = new string(fileName.Select(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_').ToArray()).Trim('_');
+        return $"job-board/trello/{attachmentId}/{Clip(safe.Length == 0 ? "file" : safe, 200)}";
+    }
+
     public static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 }

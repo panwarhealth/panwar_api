@@ -28,5 +28,11 @@ public interface ICloudflareR2Service
     /// </summary>
     Task<string> GenerateDownloadUrlAsync(string objectKey, CancellationToken cancellationToken = default);
 
+    Task<bool> ExistsAsync(string objectKey, CancellationToken cancellationToken = default);
+
+    Task UploadFileAsync(string objectKey, string filePath, string contentType, CancellationToken cancellationToken = default);
+
+    Task<string> GenerateDownloadUrlAsync(string objectKey, string fileName, CancellationToken cancellationToken = default);
+
     Task<bool> DeleteAsync(string objectKey, CancellationToken cancellationToken = default);
 }

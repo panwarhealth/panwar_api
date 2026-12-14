@@ -27,5 +27,5 @@ public static class JbLinks
         };
     }
 
-    public static JbLinkDto ToDto(JbLink link) => new(link.Id, link.Title, link.Url);
+    public static JbLinkDto ToDto(JbLink link) => new(link.Id, link.Title, link.Url, link.FileKey is not null);
 }

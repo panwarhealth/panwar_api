@@ -19,7 +19,7 @@ public class JbTrelloImportService
         _log = log;
     }
 
-    public async Task<JbTrelloReport> ImportAsync(string boardId, bool dryRun, CancellationToken cancellationToken = default)
+    public async Task<(JbTrelloReport Report, List<JbTrelloUpload> Uploads)> ImportAsync(string boardId, bool dryRun, CancellationToken cancellationToken = default)
     {
         var main = await _trello.BoardAsync(boardId, cancellationToken);
         if (main.IdOrganization is null) throw new JbValidationException("That Trello board is not in a workspace");
@@ -47,6 +47,7 @@ public class JbTrelloImportService
         var jobWinners = JobWinners(boards, plan, jobByCode, takenJobs, report);
         var staff = await _context.TsPeople.AsNoTracking().Where(p => !p.Archived && !p.IsPlaceholder).Select(p => p.Id).ToListAsync(cancellationToken);
         var importedAt = DateTime.UtcNow;
+        var uploads = new List<JbTrelloUpload>();
 
         foreach (var board in boards)
         {
@@ -90,7 +91,7 @@ public class JbTrelloImportService
                     }
                     FillCard(card, source, board, target, jobWinners, clientByPrefix, report);
                     FillSteps(card, source, people, report);
-                    FillLinks(card, source, report);
+                    FillLinks(card, source, uploads, report);
                     FillComments(card, commentsByCard.GetValueOrDefault(source.Id) ?? [], people);
                     if (access is not null)
                         foreach (var personId in access.Where(id => card.Access.All(a => a.PersonId != id)))
@@ -104,7 +105,7 @@ public class JbTrelloImportService
                 }
             }
         }
-        return report;
+        return (report, uploads);
     }
 
     private async Task<List<TrelloComment>> CommentsAsync(string boardId, List<TrelloCard> cards, CancellationToken cancellationToken)
@@ -297,18 +298,12 @@ public class JbTrelloImportService
         }
     }
 
-    private static void FillLinks(JbCard card, TrelloCard source, JbTrelloReport report)
+    private static void FillLinks(JbCard card, TrelloCard source, List<JbTrelloUpload> uploads, JbTrelloReport report)
     {
         var byTrello = card.Links.Where(l => l.TrelloId is not null).ToDictionary(l => l.TrelloId!);
         var order = 0;
         foreach (var attachment in source.Attachments.OrderBy(a => a.Pos))
         {
-            if (attachment.IsUpload)
-            {
-                report.UploadsNotImported++;
-                if (!source.Closed) report.UploadsOnOpenCards++;
-                continue;
-            }
             if (string.IsNullOrWhiteSpace(attachment.Url) || attachment.Url.Length > 2000) continue;
             if (!byTrello.TryGetValue(attachment.Id, out var link))
             {
@@ -318,7 +313,14 @@ public class JbTrelloImportService
             link.Title = JbTrelloRules.Clip(string.IsNullOrWhiteSpace(attachment.Name) ? attachment.Url : attachment.Name.Trim(), 300);
             link.Url = attachment.Url;
             link.SortOrder = order++;
-            report.Links++;
+            if (attachment.IsUpload)
+            {
+                link.FileKey = JbTrelloRules.FileKey(attachment.Id, link.Title);
+                uploads.Add(new JbTrelloUpload(link.FileKey, attachment.Url, attachment.MimeType, attachment.Bytes ?? 0, !card.Archived));
+                report.Files++;
+                report.FileBytes += attachment.Bytes ?? 0;
+            }
+            else report.Links++;
         }
     }
 
@@ -390,8 +392,8 @@ public sealed class JbTrelloReport
     public int StepsShortened { get; set; }
     public int StepPeopleNotMatched { get; set; }
     public int Links { get; set; }
-    public int UploadsNotImported { get; set; }
-    public int UploadsOnOpenCards { get; set; }
+    public int Files { get; set; }
+    public long FileBytes { get; set; }
     public int CardsLinkedToJobs { get; set; }
     public int CodesOnSeveralCards { get; set; }
     public int OpenCardsWithoutClient { get; set; }
@@ -410,6 +412,8 @@ public sealed class JbTrelloBoardReport
     public int ImportedComments { get; set; }
     public int CardsWithCommentGap { get; set; }
 }
+
+public sealed record JbTrelloUpload(string Key, string Url, string? ContentType, long Bytes, bool OnOpenCard);
 
 public sealed record JbTrelloPersonMatch(string Username, string TrelloName, string? JustinName);
 

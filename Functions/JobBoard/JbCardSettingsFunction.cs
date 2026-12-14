@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Panwar.Api.Models.DTOs;
@@ -97,6 +98,17 @@ public class JbCardSettingsFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "jb/cards/{cardId:guid}/links/{linkId:guid}")] HttpRequestData req, FunctionContext context, Guid cardId, Guid linkId)
         => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
             await JbHttp.NoContentOrNotFound(req, await _settings.RemoveLinkAsync(viewer, cardId, linkId, ct)));
+
+    [Function("JbLinkFile")]
+    public Task<HttpResponseData> LinkFile(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/cards/{cardId:guid}/links/{linkId:guid}/file")] HttpRequestData req, FunctionContext context, Guid cardId, Guid linkId)
+        => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
+        {
+            if (await _settings.FileUrlAsync(viewer, cardId, linkId, ct) is not { } url) return req.CreateResponse(HttpStatusCode.NotFound);
+            var response = req.CreateResponse(HttpStatusCode.Redirect);
+            response.Headers.Add("Location", url);
+            return response;
+        });
 
     [Function("JbFinancials")]
     public Task<HttpResponseData> Financials(

@@ -440,6 +440,7 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Title).IsRequired().HasMaxLength(300);
             entity.Property(e => e.Url).IsRequired().HasMaxLength(2000);
+            entity.Property(e => e.FileKey).HasMaxLength(400);
             entity.Property(e => e.TrelloId).HasMaxLength(32);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasOne(e => e.Card).WithMany(c => c.Links).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);

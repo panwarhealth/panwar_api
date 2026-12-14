@@ -36,7 +36,7 @@ public sealed record JbBoardDto(
 
 public sealed record JbStepDto(Guid Id, string Text, Guid? PersonId, DateOnly? DueDate, DateTime? DoneAt, int SortOrder);
 
-public sealed record JbLinkDto(Guid Id, string Title, string Url);
+public sealed record JbLinkDto(Guid Id, string Title, string Url, bool IsFile);
 
 public sealed record JbJobRefDto(Guid Id, string Code, string Title);
 

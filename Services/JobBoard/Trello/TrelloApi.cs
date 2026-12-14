@@ -33,7 +33,7 @@ public class TrelloApi
         => GetAsync<List<TrelloCard>>(
             $"/boards/{boardId}/cards/all?fields=name,desc,idList,closed,pos,dateLastActivity,isTemplate,idMembers,badges"
             + "&checklists=all&checklist_fields=name,pos&checkItem_fields=name,state,pos,due,idMember"
-            + "&attachments=true&attachment_fields=name,url,isUpload,pos,date", cancellationToken);
+            + "&attachments=true&attachment_fields=name,url,isUpload,pos,date,mimeType,bytes", cancellationToken);
 
     public Task<List<TrelloMember>> MembersAsync(string boardId, CancellationToken cancellationToken = default)
         => GetAsync<List<TrelloMember>>($"/boards/{boardId}/members?fields=fullName,username", cancellationToken);
@@ -59,6 +59,17 @@ public class TrelloApi
     public Task<List<TrelloComment>> CardCommentsAsync(string cardId, CancellationToken cancellationToken = default)
         => GetAsync<List<TrelloComment>>($"/cards/{cardId}/actions?filter=commentCard,copyCommentCard&limit={ActionPage}&memberCreator_fields=fullName,username", cancellationToken);
 
+    public async Task DownloadAsync(string url, string path, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.TryAddWithoutValidation("Authorization", $"OAuth oauth_consumer_key=\"{_key}\", oauth_token=\"{_token}\"");
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new JbValidationException($"Trello said {(int)response.StatusCode} for a file download");
+        await using var file = File.Create(path);
+        await response.Content.CopyToAsync(file, cancellationToken);
+    }
+
     private async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken, bool allowMissing = false)
     {
         var url = $"{BaseUrl}{path}{(path.Contains('?') ? '&' : '?')}key={Uri.EscapeDataString(_key)}&token={Uri.EscapeDataString(_token)}";
@@ -77,7 +88,7 @@ public sealed record TrelloMember(string Id, string? FullName, string? Username)
 public sealed record TrelloBadges(int Comments);
 public sealed record TrelloCheckItem(string Id, string Name, string State, double Pos, DateTime? Due, string? IdMember);
 public sealed record TrelloChecklist(string Id, string Name, double Pos, List<TrelloCheckItem> CheckItems);
-public sealed record TrelloAttachment(string Id, string? Name, string? Url, bool IsUpload, double Pos, DateTime? Date);
+public sealed record TrelloAttachment(string Id, string? Name, string? Url, bool IsUpload, double Pos, DateTime? Date, string? MimeType, long? Bytes);
 public sealed record TrelloCard(string Id, string Name, string? Desc, string IdList, bool Closed, double Pos, DateTime? DateLastActivity,
     bool IsTemplate, List<string> IdMembers, TrelloBadges? Badges, List<TrelloChecklist> Checklists, List<TrelloAttachment> Attachments);
 public sealed record TrelloCommentData(string? Text, TrelloRef? Card, DateTime? DateLastEdited);
