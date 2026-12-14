@@ -1924,12 +1924,17 @@ namespace Panwar.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
 
                     b.ToTable("jb_template", "panwar_portals");
                 });
@@ -4102,6 +4107,16 @@ namespace Panwar.Api.Migrations
                     b.Navigation("DoneBy");
 
                     b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("Panwar.Api.Models.JbTemplate", b =>
+                {
+                    b.HasOne("Panwar.Api.Models.TsPerson", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedBy");
                 });
 
             modelBuilder.Entity("Panwar.Api.Models.JbTemplateStep", b =>

@@ -38,8 +38,8 @@ public class JbTemplatesFunction
     [Function("JbCreateTemplate")]
     public Task<HttpResponseData> Create(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "jb/templates")] HttpRequestData req, FunctionContext context)
-        => JbHttp.Admin(req, context, _viewers, async (_, ct) =>
-            await req.JsonAsync(await _templates.CreateAsync(await req.ReadJsonAsync<JbTemplateWriteRequest>(), ct), HttpStatusCode.Created));
+        => JbHttp.Admin(req, context, _viewers, async (viewer, ct) =>
+            await req.JsonAsync(await _templates.CreateAsync(viewer, await req.ReadJsonAsync<JbTemplateWriteRequest>(), ct), HttpStatusCode.Created));
 
     [Function("JbUpdateTemplate")]
     public Task<HttpResponseData> Update(

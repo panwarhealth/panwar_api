@@ -195,7 +195,7 @@ public sealed record JbFinancialsDto(
 
 public sealed record JbTemplateStepDto(Guid Id, string Text, int GapDays);
 
-public sealed record JbTemplateDto(Guid Id, string Name, IReadOnlyList<JbTemplateStepDto> Steps);
+public sealed record JbTemplateDto(Guid Id, string Name, string? SavedBy, IReadOnlyList<JbTemplateStepDto> Steps);
 
 public class JbTemplateStepWrite
 {

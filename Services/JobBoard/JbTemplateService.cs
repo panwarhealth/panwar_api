@@ -3,6 +3,7 @@ using Panwar.Api.Data;
 using Panwar.Api.Models;
 using Panwar.Api.Models.DTOs;
 using Panwar.Api.Models.Enums;
+using Panwar.Api.Services.Timesheets;
 
 namespace Panwar.Api.Services.JobBoard;
 
@@ -11,7 +12,7 @@ public interface IJbTemplateService
     Task<IReadOnlyList<JbTemplateDto>> ListAsync(CancellationToken cancellationToken = default);
     Task<JbTemplateDto?> SaveFromCardAsync(JbViewer viewer, Guid cardId, string name, CancellationToken cancellationToken = default);
     Task<JbStepResultDto?> ApplyAsync(JbViewer viewer, Guid cardId, JbApplyTemplateRequest data, CancellationToken cancellationToken = default);
-    Task<JbTemplateDto> CreateAsync(JbTemplateWriteRequest data, CancellationToken cancellationToken = default);
+    Task<JbTemplateDto> CreateAsync(JbViewer viewer, JbTemplateWriteRequest data, CancellationToken cancellationToken = default);
     Task<JbTemplateDto?> UpdateAsync(Guid templateId, JbTemplateWriteRequest data, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(Guid templateId, CancellationToken cancellationToken = default);
 }
@@ -36,8 +37,9 @@ public class JbTemplateService : IJbTemplateService
 
     public async Task<IReadOnlyList<JbTemplateDto>> ListAsync(CancellationToken cancellationToken = default)
     {
-        var templates = await _context.JbTemplates.AsNoTracking().Include(t => t.Steps).OrderBy(t => t.Name).ToListAsync(cancellationToken);
-        return templates.Select(ToDto).ToList();
+        var templates = await _context.JbTemplates.AsNoTracking().Include(t => t.Steps).Include(t => t.CreatedBy)
+            .OrderBy(t => t.Name).ToListAsync(cancellationToken);
+        return templates.Select(t => ToDto(t, t.CreatedBy is null ? null : TsNames.Full(t.CreatedBy))).ToList();
     }
 
     public async Task<JbTemplateDto?> SaveFromCardAsync(JbViewer viewer, Guid cardId, string name, CancellationToken cancellationToken = default)
@@ -48,12 +50,12 @@ public class JbTemplateService : IJbTemplateService
         if (steps.Count == 0) throw new JbValidationException("Add some steps before saving a template");
 
         var gaps = JbTemplateDates.Gaps(steps);
-        var template = new JbTemplate { Id = Guid.NewGuid(), Name = CleanName(name), CreatedAt = DateTime.UtcNow };
+        var template = new JbTemplate { Id = Guid.NewGuid(), Name = CleanName(name), CreatedAt = DateTime.UtcNow, CreatedById = viewer.PersonId };
         for (var i = 0; i < steps.Count; i++)
             template.Steps.Add(new JbTemplateStep { Id = Guid.NewGuid(), Text = steps[i].Text, GapDays = gaps[i], SortOrder = i });
         _context.JbTemplates.Add(template);
         await _changes.SaveAsync(cancellationToken);
-        return ToDto(template);
+        return ToDto(template, viewer.Name);
     }
 
     public async Task<JbStepResultDto?> ApplyAsync(JbViewer viewer, Guid cardId, JbApplyTemplateRequest data, CancellationToken cancellationToken = default)
@@ -76,24 +78,24 @@ public class JbTemplateService : IJbTemplateService
         return new JbStepResultDto(card.Steps.OrderBy(s => s.SortOrder).Select(JbSteps.ToDto).ToList(), null, null);
     }
 
-    public async Task<JbTemplateDto> CreateAsync(JbTemplateWriteRequest data, CancellationToken cancellationToken = default)
+    public async Task<JbTemplateDto> CreateAsync(JbViewer viewer, JbTemplateWriteRequest data, CancellationToken cancellationToken = default)
     {
-        var template = new JbTemplate { Id = Guid.NewGuid(), Name = "", CreatedAt = DateTime.UtcNow };
+        var template = new JbTemplate { Id = Guid.NewGuid(), Name = "", CreatedAt = DateTime.UtcNow, CreatedById = viewer.PersonId };
         Apply(template, data);
         _context.JbTemplates.Add(template);
         await _changes.SaveAsync(cancellationToken);
-        return ToDto(template);
+        return ToDto(template, viewer.Name);
     }
 
     public async Task<JbTemplateDto?> UpdateAsync(Guid templateId, JbTemplateWriteRequest data, CancellationToken cancellationToken = default)
     {
-        var template = await _context.JbTemplates.Include(t => t.Steps).FirstOrDefaultAsync(t => t.Id == templateId, cancellationToken);
+        var template = await _context.JbTemplates.Include(t => t.Steps).Include(t => t.CreatedBy).FirstOrDefaultAsync(t => t.Id == templateId, cancellationToken);
         if (template is null) return null;
         _context.JbTemplateSteps.RemoveRange(template.Steps);
         template.Steps.Clear();
         Apply(template, data);
         await _changes.SaveAsync(cancellationToken);
-        return ToDto(template);
+        return ToDto(template, template.CreatedBy is null ? null : TsNames.Full(template.CreatedBy));
     }
 
     public async Task<bool> DeleteAsync(Guid templateId, CancellationToken cancellationToken = default)
@@ -119,6 +121,6 @@ public class JbTemplateService : IJbTemplateService
         return name;
     }
 
-    private static JbTemplateDto ToDto(JbTemplate t)
-        => new(t.Id, t.Name, t.Steps.OrderBy(s => s.SortOrder).Select(s => new JbTemplateStepDto(s.Id, s.Text, s.GapDays)).ToList());
+    private static JbTemplateDto ToDto(JbTemplate t, string? savedBy)
+        => new(t.Id, t.Name, savedBy, t.Steps.OrderBy(s => s.SortOrder).Select(s => new JbTemplateStepDto(s.Id, s.Text, s.GapDays)).ToList());
 }
