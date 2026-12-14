@@ -56,6 +56,12 @@ public class TsScheduleService : ITsScheduleService
             .Select(ToDto)
             .ToListAsync(cancellationToken);
 
+        var holidays = (await _context.TsPublicHolidays.AsNoTracking()
+            .Where(h => h.Date >= start && h.Date <= end)
+            .Select(h => new { h.State, h.Date, h.Name })
+            .ToListAsync(cancellationToken))
+            .ToDictionary(h => (h.State, h.Date), h => h.Name);
+
         var days = TsCalendar.Days(start, end).ToList();
         var byPerson = people.ToDictionary(p => p.Id);
         var rows = people.Select(p =>
@@ -65,7 +71,10 @@ public class TsScheduleService : ITsScheduleService
             {
                 var capacity = TsCalendar.Capacity(p, d);
                 var covering = mine.Where(b => b.StartDate <= d && b.EndDate >= d && (capacity > 0 || b.OnDaysOff)).ToList();
-                return new TsScheduleDayDto(d, capacity, covering.Where(b => !b.IsLeave).Sum(b => b.HoursPerDay), covering.Where(b => b.IsLeave).Sum(b => b.HoursPerDay));
+                var leave = covering.Where(b => b.IsLeave).Sum(b => b.HoursPerDay);
+                var holiday = p.HolidayState is null ? null : holidays.GetValueOrDefault((p.HolidayState, d));
+                return new TsScheduleDayDto(d, capacity, covering.Where(b => !b.IsLeave).Sum(b => b.HoursPerDay),
+                    holiday is null ? leave : Math.Max(leave, capacity), holiday);
             }).ToList();
             var weekRows = dayRows.Chunk(7).Select(week =>
             {

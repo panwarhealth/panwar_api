@@ -126,6 +126,15 @@ public class TsTaskWriteRequest
     public bool Archived { get; set; }
 }
 
+public sealed record TsHolidayDto(Guid Id, DateOnly Date, string State, string Name);
+
+public class TsHolidayWriteRequest
+{
+    public DateOnly Date { get; set; }
+    public string State { get; set; } = "";
+    public string Name { get; set; } = "";
+}
+
 public sealed record TsCapacityChangeDto(DateOnly Date, decimal Hours, string? Note);
 
 public sealed record TsPersonDto(
@@ -139,7 +148,8 @@ public sealed record TsPersonDto(
     bool Archived,
     IReadOnlyList<decimal> DayHours,
     IReadOnlyList<TsCapacityChangeDto> CapacityChanges,
-    IReadOnlyList<Guid> ManagedPersonIds);
+    IReadOnlyList<Guid> ManagedPersonIds,
+    string? HolidayState);
 
 public class TsPersonWriteRequest
 {
@@ -151,6 +161,7 @@ public class TsPersonWriteRequest
     public bool IsPlaceholder { get; set; }
     public bool Archived { get; set; }
     public List<Guid> ManagedPersonIds { get; set; } = [];
+    public string? HolidayState { get; set; }
 }
 
 public class TsCapacityChangeWrite
@@ -179,7 +190,7 @@ public sealed record TsTeamRowDto(
 
 public sealed record TsScheduleWeekDto(DateOnly Start, decimal Capacity, decimal Booked, decimal Off, int? Percent);
 
-public sealed record TsScheduleDayDto(DateOnly Date, decimal Capacity, decimal Booked, decimal Off);
+public sealed record TsScheduleDayDto(DateOnly Date, decimal Capacity, decimal Booked, decimal Off, string? Holiday);
 
 public sealed record TsSchedulePersonDto(
     Guid Id,

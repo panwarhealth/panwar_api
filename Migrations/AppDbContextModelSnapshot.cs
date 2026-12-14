@@ -3073,6 +3073,10 @@ namespace Panwar.Api.Migrations
                     b.Property<long?>("HarvestId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("HolidayState")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.Property<bool>("IsContractor")
                         .HasColumnType("boolean");
 
@@ -3123,6 +3127,33 @@ namespace Panwar.Api.Migrations
                     b.HasIndex("PersonId");
 
                     b.ToTable("ts_person_manager", "panwar_portals");
+                });
+
+            modelBuilder.Entity("Panwar.Api.Models.TsPublicHoliday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("State", "Date")
+                        .IsUnique();
+
+                    b.ToTable("ts_public_holiday", "panwar_portals");
                 });
 
             modelBuilder.Entity("Panwar.Api.Models.TsReportSchedule", b =>
