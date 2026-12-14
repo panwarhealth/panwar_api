@@ -230,7 +230,11 @@ public sealed record TsBookingDto(
     string? UpdatedByName,
     string? JobColor);
 
-public sealed record TsScheduleDto(IReadOnlyList<TsSchedulePersonDto> People, IReadOnlyList<TsScheduleJobDto> Jobs, IReadOnlyList<TsBookingDto> Bookings);
+public sealed record TsScheduleDto(IReadOnlyList<TsSchedulePersonDto> People, IReadOnlyList<TsScheduleJobDto> Jobs, IReadOnlyList<TsBookingDto> Bookings,
+    IReadOnlyList<TsScheduleStepDto> Steps);
+
+public sealed record TsScheduleStepDto(Guid StepId, Guid CardId, Guid PersonId, DateOnly DueDate, string Text, bool Done,
+    Guid JobId, string JobCode, string JobTitle, string ClientName, string? JobColor);
 
 public sealed record TsJobHoursDto(Guid JobId, decimal Hours, IReadOnlyList<Guid> PersonIds);
 
