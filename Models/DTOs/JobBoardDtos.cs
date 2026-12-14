@@ -233,7 +233,7 @@ public class JbOrderRequest
     public List<Guid> Ids { get; set; } = [];
 }
 
-public sealed record JbLogRowDto(Guid Id, DateTime At, Guid? PersonId, string? PersonName, JbActivityKind Kind, string Text, Guid? CardId, string CardLabel);
+public sealed record JbLogRowDto(Guid Id, DateTime At, Guid? PersonId, string? PersonName, JbActivityKind Kind, string Text, Guid? CardId, string CardLabel, string? ClientColor);
 
 public sealed record JbLogPageDto(IReadOnlyList<JbLogRowDto> Rows, string? Next);
 

@@ -46,7 +46,8 @@ public class JbActivityQueryService : IJbActivityQueryService
             .Take(PageSize + 1)
             .Select(a => new JbLogRowDto(a.Id, a.At, a.PersonId,
                 a.Person == null ? null : (a.Person.FirstName + " " + a.Person.LastName).Trim(),
-                a.Kind, a.Text, a.CardId, a.CardLabel))
+                a.Kind, a.Text, a.CardId, a.CardLabel,
+                a.Card == null ? null : a.Card.Job != null ? a.Card.Job.Client.Color : a.Card.Client != null ? a.Card.Client.Color : null))
             .ToListAsync(cancellationToken);
 
         var more = page.Count > PageSize;
