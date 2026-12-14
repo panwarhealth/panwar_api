@@ -118,7 +118,6 @@ var host = new HostBuilder()
         services.AddScoped<ITsViewerService, TsViewerService>();
         services.AddScoped<ITsAccessService, TsAccessService>();
         services.AddScoped<ITsBudgetAlertService, TsBudgetAlertService>();
-        services.AddScoped<ITrelloService, TrelloService>();
         services.AddScoped<ITsTimeService, TsTimeService>();
         services.AddScoped<ITsJobService, TsJobService>();
         services.AddScoped<ITsClientService, TsClientService>();
