@@ -28,7 +28,8 @@ public class JbListService : IJbListService
     public async Task<IReadOnlyList<JbAdminListDto>> ListAsync(CancellationToken cancellationToken = default)
         => await _context.JbLists.AsNoTracking()
             .OrderBy(l => l.Archived).ThenBy(l => l.SortOrder)
-            .Select(l => new JbAdminListDto(l.Id, l.Name, l.PersonId, l.SortOrder, l.Archived, l.Cards.Count(c => !c.Archived && !c.IsTemplate)))
+            .Select(l => new JbAdminListDto(l.Id, l.Name, l.PersonId,
+                l.Person == null ? null : (l.Person.FirstName + " " + l.Person.LastName).Trim(), l.SortOrder, l.Archived, l.Cards.Count(c => !c.Archived && !c.IsTemplate)))
             .ToListAsync(cancellationToken);
 
     public async Task<JbAdminListDto> CreateAsync(JbListWriteRequest data, CancellationToken cancellationToken = default)
@@ -43,7 +44,7 @@ public class JbListService : IJbListService
         await ApplyAsync(list, data, cancellationToken);
         _context.JbLists.Add(list);
         await _context.SaveChangesAsync(cancellationToken);
-        return new JbAdminListDto(list.Id, list.Name, list.PersonId, list.SortOrder, false, 0);
+        return (await ListAsync(cancellationToken)).First(l => l.Id == list.Id);
     }
 
     public async Task<JbAdminListDto?> UpdateAsync(Guid listId, JbListWriteRequest data, CancellationToken cancellationToken = default)

@@ -220,7 +220,7 @@ public class JbApplyTemplateRequest
     public DateOnly StartDate { get; set; }
 }
 
-public sealed record JbAdminListDto(Guid Id, string Name, Guid? PersonId, int SortOrder, bool Archived, int Cards);
+public sealed record JbAdminListDto(Guid Id, string Name, Guid? PersonId, string? PersonName, int SortOrder, bool Archived, int Cards);
 
 public class JbListWriteRequest
 {
