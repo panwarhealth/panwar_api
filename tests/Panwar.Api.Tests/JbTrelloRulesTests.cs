@@ -63,4 +63,12 @@ public class JbTrelloRulesTests
         Assert.Equal("08.12 Amends in TST0101 Leaflet_V2.pdf and https://example.com/b", text);
         Assert.Equal([("TST0101 Leaflet_V2.pdf", "https://example.sharepoint.com/a?e=1"), ("https://example.com/b", "https://example.com/b")], links);
     }
+
+    [Fact]
+    public void Cleans_markdown_and_usernames_out_of_step_text()
+    {
+        var sam = Guid.NewGuid();
+        var map = new Dictionary<string, (Guid, string)> { ["samkerr7"] = (sam, "Sam") };
+        Assert.Equal("TST-1 sent, @Sam to check", JbTrelloRules.StepText(" **TST-1** sent, @samkerr7 to check ", map));
+    }
 }

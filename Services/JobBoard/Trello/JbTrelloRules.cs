@@ -61,6 +61,9 @@ public static class JbTrelloRules
         return (Unmark(plain), links.Select(l => (Unmark(l.Title), l.Url)).ToList());
     }
 
+    public static string StepText(string text, IReadOnlyDictionary<string, (Guid Id, string FirstName)> byUsername)
+        => Mentions(Unmark(text.Trim()), byUsername).Text;
+
     private static string Unmark(string text) => MarkdownEscape.Replace(text.Replace("**", ""), "$1");
 
     public static DateOnly SydneyDate(DateTime utc)

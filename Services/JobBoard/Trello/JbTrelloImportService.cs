@@ -36,6 +36,8 @@ public class JbTrelloImportService
 
         var report = new JbTrelloReport { DryRun = dryRun };
         var people = await PeopleAsync(boards, report, cancellationToken);
+        var byUsername = people.Values.Where(p => p.Username is not null).GroupBy(p => p.Username!)
+            .ToDictionary(g => g.Key, g => (g.First().Id, g.First().FirstName));
         var plan = PlanLists(boards, people, report);
         if (!dryRun) await SaveListsAsync(plan, cancellationToken);
 
@@ -90,9 +92,9 @@ public class JbTrelloImportService
                         }
                     }
                     FillCard(card, source, board, target, jobWinners, clientByPrefix, report);
-                    FillSteps(card, source, people, report);
+                    FillSteps(card, source, people, byUsername, report);
                     FillLinks(card, source, uploads, report);
-                    FillComments(card, commentsByCard.GetValueOrDefault(source.Id) ?? [], people);
+                    FillComments(card, commentsByCard.GetValueOrDefault(source.Id) ?? [], people, byUsername);
                     if (access is not null)
                         foreach (var personId in access.Where(id => card.Access.All(a => a.PersonId != id)))
                             card.Access.Add(new JbCardAccess { CardId = card.Id, PersonId = personId });
@@ -272,7 +274,8 @@ public class JbTrelloImportService
         if (source.IdMembers.Count > 0) report.CardMembersNotImported += source.IdMembers.Count;
     }
 
-    private static void FillSteps(JbCard card, TrelloCard source, Dictionary<string, MatchedPerson> people, JbTrelloReport report)
+    private static void FillSteps(JbCard card, TrelloCard source, Dictionary<string, MatchedPerson> people,
+        Dictionary<string, (Guid, string)> byUsername, JbTrelloReport report)
     {
         var items = source.Checklists.OrderBy(l => l.Pos).SelectMany(l => l.CheckItems.OrderBy(i => i.Pos)).ToList();
         var byTrello = card.Steps.Where(s => s.TrelloId is not null).ToDictionary(s => s.TrelloId!);
@@ -285,8 +288,9 @@ public class JbTrelloImportService
                 step = new JbStep { Id = Guid.NewGuid(), CardId = card.Id, Text = "", TrelloId = item.Id };
                 card.Steps.Add(step);
             }
-            if (item.Name.Length > 2000) report.StepsShortened++;
-            step.Text = JbTrelloRules.Clip(item.Name.Trim(), 2000);
+            var text = JbTrelloRules.StepText(item.Name, byUsername);
+            if (text.Length > 2000) report.StepsShortened++;
+            step.Text = JbTrelloRules.Clip(text, 2000);
             step.PersonId = item.IdMember is null ? null : people.GetValueOrDefault(item.IdMember)?.Id;
             if (item.IdMember is not null && step.PersonId is null) report.StepPeopleNotMatched++;
             step.DueDate = item.Due is { } due ? JbTrelloRules.SydneyDate(due) : null;
@@ -324,10 +328,10 @@ public class JbTrelloImportService
         }
     }
 
-    private static void FillComments(JbCard card, List<TrelloComment> comments, Dictionary<string, MatchedPerson> people)
+    private static void FillComments(JbCard card, List<TrelloComment> comments, Dictionary<string, MatchedPerson> people,
+        Dictionary<string, (Guid, string)> byUsername)
     {
         var byTrello = card.Comments.Where(c => c.TrelloId is not null).ToDictionary(c => c.TrelloId!);
-        var byUsername = people.Values.Where(p => p.Username is not null).GroupBy(p => p.Username!).ToDictionary(g => g.Key, g => (g.First().Id, g.First().FirstName));
         var links = card.Links.Where(l => l.TrelloId is not null).ToDictionary(l => l.TrelloId!);
         foreach (var source in comments)
         {
