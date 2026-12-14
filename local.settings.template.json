@@ -47,8 +47,6 @@
         "TIMESHEETS_ALERT_EMAILS": "<comma-separated, always get budget alerts>",
         "TRELLO_API_KEY": "<FROM trello.com/power-ups/admin>",
         "TRELLO_TOKEN": "<FROM trello.com/power-ups/admin>",
-        "TRELLO_LIST_ID": "<TO BE BRIEFED list id>",
-        "TRELLO_TEMPLATE_CARD_ID": "<JOB CARD TEMPLATE card id>",
         "HARVEST_ACCOUNT_ID": "957924",
         "HARVEST_TOKEN": "<Harvest personal access token, switch-over only>",
         "FORECAST_ACCOUNT_ID": "1906309"

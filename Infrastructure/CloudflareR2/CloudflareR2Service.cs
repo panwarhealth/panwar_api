@@ -88,6 +88,44 @@ public class CloudflareR2Service : ICloudflareR2Service
         return Task.FromResult(_s3Client.GetPreSignedURL(request));
     }
 
+    public async Task<bool> ExistsAsync(string objectKey, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _s3Client.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = _bucket, Key = objectKey }, cancellationToken);
+            return true;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+    }
+
+    public async Task UploadFileAsync(string objectKey, string filePath, string contentType, CancellationToken cancellationToken = default)
+    {
+        await _s3Client.PutObjectAsync(new PutObjectRequest
+        {
+            BucketName = _bucket,
+            Key = objectKey,
+            FilePath = filePath,
+            ContentType = contentType,
+            DisablePayloadSigning = true
+        }, cancellationToken);
+    }
+
+    public Task<string> GenerateDownloadUrlAsync(string objectKey, string fileName, CancellationToken cancellationToken = default)
+    {
+        var request = new GetPreSignedUrlRequest
+        {
+            BucketName = _bucket,
+            Key = objectKey,
+            Verb = HttpVerb.GET,
+            Expires = DateTime.UtcNow.AddMinutes(15)
+        };
+        request.ResponseHeaderOverrides.ContentDisposition = $"inline; filename*=UTF-8''{Uri.EscapeDataString(fileName)}";
+        return Task.FromResult(_s3Client.GetPreSignedURL(request));
+    }
+
     public async Task<bool> DeleteAsync(string objectKey, CancellationToken cancellationToken = default)
     {
         try

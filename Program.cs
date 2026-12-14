@@ -17,6 +17,7 @@ using Panwar.Api.Services.Authorization;
 using Panwar.Api.Services.Courses;
 using Panwar.Api.Services.Edm;
 using Panwar.Api.Services.Import;
+using Panwar.Api.Services.JobBoard;
 using Panwar.Api.Services.Timesheets;
 using Panwar.Api.Services.Write;
 using Panwar.Api.Shared.Middleware;
@@ -88,7 +89,6 @@ var host = new HostBuilder()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IUrlCheckService, UrlCheckService>();
         services.AddScoped<ILinkService, LinkService>();
-        services.AddScoped<IJobBoardVoteService, JobBoardVoteService>();
         services.AddScoped<IXmasScoreService, XmasScoreService>();
         services.AddHttpClient(CourseService.MediaDownloadClient, c => c.Timeout = TimeSpan.FromSeconds(90))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
@@ -114,10 +114,10 @@ var host = new HostBuilder()
         services.AddHttpClient(EdmSyncService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddScoped<IEdmSyncService, EdmSyncService>();
 
+        services.AddScoped<ITsPersonDirectory, TsPersonDirectory>();
         services.AddScoped<ITsViewerService, TsViewerService>();
         services.AddScoped<ITsAccessService, TsAccessService>();
         services.AddScoped<ITsBudgetAlertService, TsBudgetAlertService>();
-        services.AddScoped<ITrelloService, TrelloService>();
         services.AddScoped<ITsTimeService, TsTimeService>();
         services.AddScoped<ITsJobService, TsJobService>();
         services.AddScoped<ITsClientService, TsClientService>();
@@ -136,6 +136,27 @@ var host = new HostBuilder()
         services.AddScoped<ITsReportScheduleSender, TsReportScheduleSender>();
         services.AddHttpClient(TsImportService.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(2));
         services.AddScoped<ITsImportService, TsImportService>();
+
+        services.AddScoped<IJbViewerService, JbViewerService>();
+        services.AddScoped<IJbPeopleService, JbPeopleService>();
+        services.AddScoped<IJbBoardService, JbBoardService>();
+        services.AddScoped<IJbChanges, JbChanges>();
+        services.AddScoped<IJbCardFinder, JbCardFinder>();
+        services.AddScoped<IJbCardService, JbCardService>();
+        services.AddScoped<IJbStepService, JbStepService>();
+        services.AddScoped<IJbCommentService, JbCommentService>();
+        services.AddScoped<IJbTagService, JbTagService>();
+        services.AddScoped<IJbCardSettingsService, JbCardSettingsService>();
+        services.AddScoped<IJbTemplateService, JbTemplateService>();
+        services.AddScoped<IJbListService, JbListService>();
+        services.AddScoped<IJbActivityQueryService, JbActivityQueryService>();
+        services.AddScoped<IJbBellService, JbBellService>();
+        services.AddScoped<IJbReminderService, JbReminderService>();
+        services.AddScoped<IJbEmailService, JbEmailService>();
+        services.AddScoped<IJbMeService, JbMeService>();
+        services.AddScoped<IJbCalendarService, JbCalendarService>();
+        services.AddScoped<IJbExportService, JbExportService>();
+        services.AddScoped<IJbSharePointService, JbSharePointService>();
 
         services.AddScoped<IPlacementWriteService, PlacementWriteService>();
         services.AddScoped<IEducationWriteService, EducationWriteService>();

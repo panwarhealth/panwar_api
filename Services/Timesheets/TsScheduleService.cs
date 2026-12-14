@@ -97,7 +97,15 @@ public class TsScheduleService : ITsScheduleService
             .OrderBy(j => j.ClientName).ThenBy(j => j.JobCode)
             .ToList();
 
-        return new TsScheduleDto(rows, jobs, bookings);
+        var steps = await _context.JbSteps.AsNoTracking()
+            .Where(st => st.DueDate >= start && st.DueDate <= end && st.PersonId != null && !st.Person!.Archived
+                && st.Card.ShowOnSchedule && st.Card.JobId != null && !st.Card.Archived && !st.Card.IsPrivate && !st.Card.IsTemplate)
+            .OrderBy(st => st.DueDate).ThenBy(st => st.SortOrder)
+            .Select(st => new TsScheduleStepDto(st.Id, st.CardId, st.PersonId!.Value, st.DueDate!.Value, st.Text, st.DoneAt != null,
+                st.Card.Job!.Id, st.Card.Job.Code, st.Card.Job.Title, st.Card.Job.Client.Name, st.Card.Job.Color))
+            .ToListAsync(cancellationToken);
+
+        return new TsScheduleDto(rows, jobs, bookings, steps);
     }
 
     public async Task<TsBookingDto> CreateAsync(TsBookingWriteRequest data, Guid byPersonId, CancellationToken cancellationToken = default)

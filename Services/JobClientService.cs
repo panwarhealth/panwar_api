@@ -57,9 +57,9 @@ public class JobClientService : IJobClientService
 
     private async Task<IReadOnlyDictionary<string, string>> LoadAsync(CancellationToken cancellationToken)
     {
-        var clients = await _graphService.GetFolderNamesAsync(_siteId, _jobsPath, cancellationToken);
+        var clients = (await _graphService.GetChildrenAsync(_siteId, _jobsPath, cancellationToken)).Where(i => i.IsFolder).Select(i => i.Name);
         var jobFolders = await Task.WhenAll(clients.Select(async client =>
-            (Client: client, Jobs: await _graphService.GetFolderNamesAsync(_siteId, $"{_jobsPath}/{client}", cancellationToken))));
+            (Client: client, Jobs: (await _graphService.GetChildrenAsync(_siteId, $"{_jobsPath}/{client}", cancellationToken)).Where(i => i.IsFolder).Select(i => i.Name))));
 
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (client, jobs) in jobFolders)

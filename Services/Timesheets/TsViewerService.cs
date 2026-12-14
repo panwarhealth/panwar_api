@@ -33,37 +33,19 @@ public static class TsRoles
 public class TsViewerService : ITsViewerService
 {
     private readonly AppDbContext _context;
+    private readonly ITsPersonDirectory _directory;
 
-    public TsViewerService(AppDbContext context)
+    public TsViewerService(AppDbContext context, ITsPersonDirectory directory)
     {
         _context = context;
+        _directory = directory;
     }
 
     public async Task<TsViewer> GetAsync(Guid userId, IReadOnlyCollection<string> roles, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users.AsNoTracking().FirstAsync(u => u.Id == userId, cancellationToken);
-        var email = user.Email.ToLowerInvariant();
-        var person = await _context.TsPeople.FirstOrDefaultAsync(p => p.Email == email, cancellationToken)
-            ?? await CreatePersonAsync(email, user.Name, cancellationToken);
+        var person = await _directory.EnsureAsync(user.Email, user.Name, cancellationToken);
         return new TsViewer(person.Id, TsNames.Full(person), TsRoles.LevelFor(roles));
-    }
-
-    private async Task<TsPerson> CreatePersonAsync(string email, string? name, CancellationToken cancellationToken)
-    {
-        var parts = (name ?? email.Split('@')[0]).Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        var person = new TsPerson
-        {
-            Id = Guid.NewGuid(),
-            FirstName = parts.ElementAtOrDefault(0) ?? email,
-            LastName = parts.ElementAtOrDefault(1) ?? "",
-            Email = email,
-            DayHours = TsCalendar.StandardWeek(),
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        _context.TsPeople.Add(person);
-        await _context.SaveChangesAsync(cancellationToken);
-        return person;
     }
 }
 

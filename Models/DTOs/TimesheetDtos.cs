@@ -74,7 +74,11 @@ public sealed record TsJobDetailDto(
     IReadOnlyList<TsJobTaskDto> Tasks,
     IReadOnlyList<TsJobPersonDto> People,
     IReadOnlyList<TsWeekHoursDto> Weeks,
-    string? Color);
+    string? Color,
+    string? QuoteNumber,
+    string? PoNumber,
+    string? InvoiceNumber,
+    Guid? CardId);
 
 public class TsJobTaskWrite
 {
@@ -98,7 +102,10 @@ public class TsJobWriteRequest
     public int? AlertPercent { get; set; }
     public List<TsJobTaskWrite> Tasks { get; set; } = [];
     public List<TsJobPersonWrite> People { get; set; } = [];
-    public bool CreateTrelloCard { get; set; }
+    public string? QuoteNumber { get; set; }
+    public string? PoNumber { get; set; }
+    public string? InvoiceNumber { get; set; }
+    public bool CreateCard { get; set; }
 }
 
 public sealed record TsNextCodeDto(string? Code, string? LastJob, string? LastColor);
@@ -108,13 +115,15 @@ public class TsArchiveRequest
     public bool Archived { get; set; }
 }
 
-public sealed record TsClientDto(Guid Id, string Name, string? CodePrefix, bool SuppliesOwnCodes, string? NextCode);
+public sealed record TsClientDto(Guid Id, string Name, string? CodePrefix, bool SuppliesOwnCodes, string? NextCode, string? Color, string? LogoUrl);
 
 public class TsClientWriteRequest
 {
     public string Name { get; set; } = "";
     public string? CodePrefix { get; set; }
     public bool SuppliesOwnCodes { get; set; }
+    public string? Color { get; set; }
+    public string? LogoUrl { get; set; }
 }
 
 public sealed record TsTaskDto(Guid Id, string Name, bool IsCommon, bool Archived);
@@ -221,7 +230,11 @@ public sealed record TsBookingDto(
     string? UpdatedByName,
     string? JobColor);
 
-public sealed record TsScheduleDto(IReadOnlyList<TsSchedulePersonDto> People, IReadOnlyList<TsScheduleJobDto> Jobs, IReadOnlyList<TsBookingDto> Bookings);
+public sealed record TsScheduleDto(IReadOnlyList<TsSchedulePersonDto> People, IReadOnlyList<TsScheduleJobDto> Jobs, IReadOnlyList<TsBookingDto> Bookings,
+    IReadOnlyList<TsScheduleStepDto> Steps);
+
+public sealed record TsScheduleStepDto(Guid StepId, Guid CardId, Guid PersonId, DateOnly DueDate, string Text, bool Done,
+    Guid JobId, string JobCode, string JobTitle, string ClientName, string? JobColor);
 
 public sealed record TsJobHoursDto(Guid JobId, decimal Hours, IReadOnlyList<Guid> PersonIds);
 
