@@ -285,8 +285,8 @@ public class JbTrelloImportService
                 step = new JbStep { Id = Guid.NewGuid(), CardId = card.Id, Text = "", TrelloId = item.Id };
                 card.Steps.Add(step);
             }
-            if (item.Name.Length > 500) report.StepsShortened++;
-            step.Text = JbTrelloRules.Clip(item.Name.Trim(), 500);
+            if (item.Name.Length > 2000) report.StepsShortened++;
+            step.Text = JbTrelloRules.Clip(item.Name.Trim(), 2000);
             step.PersonId = item.IdMember is null ? null : people.GetValueOrDefault(item.IdMember)?.Id;
             if (item.IdMember is not null && step.PersonId is null) report.StepPeopleNotMatched++;
             step.DueDate = item.Due is { } due ? JbTrelloRules.SydneyDate(due) : null;

@@ -20,7 +20,7 @@ public interface IJbStepService
 
 public class JbStepService : IJbStepService
 {
-    private const int MaxText = 500;
+    private const int MaxText = 2000;
     private const int MaxShiftDays = 260;
 
     private readonly AppDbContext _context;
@@ -191,7 +191,8 @@ public class JbStepService : IJbStepService
     private static string CleanText(string value)
     {
         var text = value.Trim();
-        if (text.Length == 0 || text.Length > MaxText) throw new JbValidationException("Give the step some text");
+        if (text.Length == 0) throw new JbValidationException("Give the step some text");
+        if (text.Length > MaxText) throw new JbValidationException($"Steps can be up to {MaxText} characters");
         return text;
     }
 

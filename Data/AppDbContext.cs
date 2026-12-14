@@ -400,7 +400,7 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("jb_step");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.Text).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.Text).IsRequired().HasMaxLength(2000);
             entity.Property(e => e.TrelloId).HasMaxLength(32);
             entity.HasOne(e => e.Card).WithMany(c => c.Steps).HasForeignKey(e => e.CardId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Person).WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.SetNull);
@@ -542,7 +542,7 @@ public class AppDbContext : DbContext
         {
             entity.ToTable("jb_template_step");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.Text).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.Text).IsRequired().HasMaxLength(2000);
             entity.HasOne(e => e.Template).WithMany(t => t.Steps).HasForeignKey(e => e.TemplateId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(e => new { e.TemplateId, e.SortOrder });
         });

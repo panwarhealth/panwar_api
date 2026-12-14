@@ -20,7 +20,7 @@ public interface IJbTemplateService
 public class JbTemplateService : IJbTemplateService
 {
     private const int MaxName = 100;
-    private const int MaxText = 500;
+    private const int MaxText = 2000;
     private const int MaxSteps = 300;
     private const int MaxGap = 260;
 
@@ -108,7 +108,8 @@ public class JbTemplateService : IJbTemplateService
         for (var i = 0; i < data.Steps.Count; i++)
         {
             var text = data.Steps[i].Text.Trim();
-            if (text.Length == 0 || text.Length > MaxText) throw new JbValidationException($"Step {i + 1} needs some text");
+            if (text.Length == 0) throw new JbValidationException($"Step {i + 1} needs some text");
+            if (text.Length > MaxText) throw new JbValidationException($"Step {i + 1} can be up to {MaxText} characters");
             if (data.Steps[i].GapDays is < 0 or > MaxGap) throw new JbValidationException($"Step {i + 1} needs a gap of 0 to 260 working days");
             template.Steps.Add(new JbTemplateStep { Id = Guid.NewGuid(), Text = text, GapDays = i == 0 ? 0 : data.Steps[i].GapDays, SortOrder = i });
         }
