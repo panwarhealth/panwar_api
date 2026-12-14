@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Panwar.Api.Data;
 using Panwar.Api.Models;
@@ -16,6 +17,8 @@ public class TsClientService : ITsClientService
 {
     private const int MaxName = 200;
     private const int MaxPrefix = 10;
+    private const int MaxLogoUrl = 500;
+    private static readonly Regex HexColor = new("^#[0-9a-fA-F]{6}$");
 
     private readonly AppDbContext _context;
 
@@ -64,14 +67,22 @@ public class TsClientService : ITsClientService
             throw new TsValidationException("Job code prefix must be letters only, like RB");
         if (await _context.TsClients.AnyAsync(c => c.Id != client.Id && c.Name.ToLower() == name.ToLower(), cancellationToken))
             throw new TsValidationException($"{name} already exists");
+        var color = string.IsNullOrWhiteSpace(data.Color) ? null : data.Color.Trim().ToLowerInvariant();
+        if (color is not null && !HexColor.IsMatch(color)) throw new TsValidationException("Colour must be a hex value like #702f8f");
+        var logo = string.IsNullOrWhiteSpace(data.LogoUrl) ? null : data.LogoUrl.Trim();
+        if (logo is not null && (logo.Length > MaxLogoUrl || !Uri.TryCreate(logo, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
+            throw new TsValidationException("Logo must be a full https:// image link");
 
         client.Name = name;
         client.CodePrefix = prefix;
         client.SuppliesOwnCodes = data.SuppliesOwnCodes;
+        client.Color = color;
+        client.LogoUrl = logo;
         client.UpdatedAt = DateTime.UtcNow;
     }
 
     private static TsClientDto ToDto(TsClient client, IReadOnlyCollection<string> codes)
         => new(client.Id, client.Name, client.CodePrefix, client.SuppliesOwnCodes,
-            client.SuppliesOwnCodes || string.IsNullOrEmpty(client.CodePrefix) ? null : TsJobCodes.Next(client.CodePrefix, codes));
+            client.SuppliesOwnCodes || string.IsNullOrEmpty(client.CodePrefix) ? null : TsJobCodes.Next(client.CodePrefix, codes),
+            client.Color, client.LogoUrl);
 }

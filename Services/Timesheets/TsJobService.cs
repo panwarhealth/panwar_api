@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Panwar.Api.Data;
 using Panwar.Api.Models;
 using Panwar.Api.Models.DTOs;
+using Panwar.Api.Services.JobBoard;
 
 namespace Panwar.Api.Services.Timesheets;
 
@@ -18,7 +19,7 @@ public interface ITsJobService
     Task<IReadOnlyList<TsColorLabelDto>> ColorLabelsAsync(CancellationToken cancellationToken = default);
     Task<TsJobDetailDto?> GetAsync(Guid jobId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default);
     Task<TsNextCodeDto> NextCodeAsync(Guid clientId, CancellationToken cancellationToken = default);
-    Task<TsJobDetailDto> CreateAsync(TsJobWriteRequest data, CancellationToken cancellationToken = default);
+    Task<TsJobDetailDto> CreateAsync(TsViewer viewer, TsJobWriteRequest data, CancellationToken cancellationToken = default);
     Task<TsJobDetailDto?> UpdateAsync(Guid jobId, TsJobWriteRequest data, CancellationToken cancellationToken = default);
     Task<bool> SetArchivedAsync(Guid jobId, bool archived, CancellationToken cancellationToken = default);
 }
@@ -28,15 +29,17 @@ public class TsJobService : ITsJobService
     private const int MaxTitle = 300;
     private const int MaxCode = 40;
 
+    private const int MaxReference = 60;
+
     private readonly AppDbContext _context;
     private readonly ITsBudgetAlertService _alerts;
-    private readonly ITrelloService _trello;
+    private readonly IJbCardService _cards;
 
-    public TsJobService(AppDbContext context, ITsBudgetAlertService alerts, ITrelloService trello)
+    public TsJobService(AppDbContext context, ITsBudgetAlertService alerts, IJbCardService cards)
     {
         _context = context;
         _alerts = alerts;
-        _trello = trello;
+        _cards = cards;
     }
 
     public async Task<IReadOnlyList<TsJobRowDto>> ListAsync(TsJobStatus status, CancellationToken cancellationToken = default)
@@ -113,7 +116,9 @@ public class TsJobService : ITsJobService
         return new TsJobDetailDto(
             job.Id, job.Code, job.Title, job.ClientId, job.Client.Name, job.Archived, job.IsLeave, job.Everyone,
             job.AlertPercent, job.TrelloCardUrl, job.OpenedOn, byDate.Sum(d => d.Hours),
-            budgets.Count == 0 ? null : budgets.Sum(), tasks, people, weeks, job.Color);
+            budgets.Count == 0 ? null : budgets.Sum(), tasks, people, weeks, job.Color,
+            job.QuoteNumber, job.PoNumber, job.InvoiceNumber,
+            await _context.JbCards.Where(c => c.JobId == job.Id).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken));
     }
 
     public async Task<TsNextCodeDto> NextCodeAsync(Guid clientId, CancellationToken cancellationToken = default)
@@ -141,7 +146,7 @@ public class TsJobService : ITsJobService
             last?.Color);
     }
 
-    public async Task<TsJobDetailDto> CreateAsync(TsJobWriteRequest data, CancellationToken cancellationToken = default)
+    public async Task<TsJobDetailDto> CreateAsync(TsViewer viewer, TsJobWriteRequest data, CancellationToken cancellationToken = default)
     {
         var job = new TsJob
         {
@@ -153,14 +158,9 @@ public class TsJobService : ITsJobService
         };
         await ApplyAsync(job, data, cancellationToken);
         _context.TsJobs.Add(job);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        if (data.CreateTrelloCard)
-        {
-            var budget = data.Tasks.Sum(t => t.BudgetHours ?? 0);
-            job.TrelloCardUrl = await _trello.CreateJobCardAsync(job.Code, job.Title, budget, cancellationToken);
-            await _context.SaveChangesAsync(cancellationToken);
-        }
+        if (data.CreateCard)
+            await _cards.CreateForJobAsync(new JbViewer(viewer.PersonId, viewer.Name, false), job, data.Tasks.Sum(t => t.BudgetHours ?? 0), cancellationToken);
+        else await _context.SaveChangesAsync(cancellationToken);
         return (await GetAsync(job.Id, null, null, cancellationToken))!;
     }
 
@@ -223,6 +223,9 @@ public class TsJobService : ITsJobService
             throw new TsValidationException("Pick a colour from the list");
         job.Color = data.Color;
         job.AlertPercent = data.AlertPercent;
+        job.QuoteNumber = Reference(data.QuoteNumber, "Quote");
+        job.PoNumber = Reference(data.PoNumber, "PO number");
+        job.InvoiceNumber = Reference(data.InvoiceNumber, "Invoice");
         job.Everyone = activePeople.All(id => people.Any(p => p.PersonId == id));
         job.UpdatedAt = DateTime.UtcNow;
 
@@ -242,5 +245,12 @@ public class TsJobService : ITsJobService
             if (existing is null) job.People.Add(new TsJobPerson { JobId = job.Id, PersonId = p.PersonId, IsManager = p.IsManager });
             else existing.IsManager = p.IsManager;
         }
+    }
+
+    private static string? Reference(string? value, string label)
+    {
+        var text = value?.Trim();
+        if (string.IsNullOrEmpty(text)) return null;
+        return text.Length <= MaxReference ? text : throw new TsValidationException($"{label} is too long");
     }
 }

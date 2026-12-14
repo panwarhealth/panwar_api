@@ -45,8 +45,8 @@ public class TsJobsFunction
     [Function("TsCreateJob")]
     public Task<HttpResponseData> Create(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "ts/jobs")] HttpRequestData req, FunctionContext context)
-        => TsHttp.Handle(req, context, _viewers, TsLevel.Admin, async (_, ct) =>
-            await TsHttp.Ok(req, await _jobs.CreateAsync(await TsHttp.Body<TsJobWriteRequest>(req), ct), HttpStatusCode.Created));
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Admin, async (viewer, ct) =>
+            await TsHttp.Ok(req, await _jobs.CreateAsync(viewer, await TsHttp.Body<TsJobWriteRequest>(req), ct), HttpStatusCode.Created));
 
     [Function("TsUpdateJob")]
     public Task<HttpResponseData> Update(

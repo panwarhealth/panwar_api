@@ -10,6 +10,7 @@ public interface IJbCardService
 {
     Task<JbCardDto?> GetAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default);
     Task<JbCardDto> CreateAsync(JbViewer viewer, JbCardCreateRequest data, CancellationToken cancellationToken = default);
+    Task CreateForJobAsync(JbViewer viewer, TsJob job, decimal quotedHours, CancellationToken cancellationToken = default);
     Task<JbCardDto?> EditAsync(JbViewer viewer, Guid cardId, JbCardEditRequest data, CancellationToken cancellationToken = default);
     Task<bool> MoveAsync(JbViewer viewer, Guid cardId, JbCardMoveRequest data, CancellationToken cancellationToken = default);
     Task<bool> SetArchivedAsync(JbViewer viewer, Guid cardId, bool archived, CancellationToken cancellationToken = default);
@@ -20,6 +21,9 @@ public interface IJbCardService
 
 public class JbCardService : IJbCardService
 {
+    private const string JobCardList = "To be briefed";
+    private const string JobCardTemplate = "Job Card Template";
+
     private const int MaxTitle = 500;
     private const int MaxDescription = 20000;
 
@@ -94,6 +98,40 @@ public class JbCardService : IJbCardService
         await NotifyListPersonAsync(viewer, card, data.ListId, "added a card to your list", cancellationToken);
         await _changes.SaveAsync(cancellationToken);
         return (await GetAsync(viewer, card.Id, cancellationToken))!;
+    }
+
+    public async Task CreateForJobAsync(JbViewer viewer, TsJob job, decimal quotedHours, CancellationToken cancellationToken = default)
+    {
+        var lists = await _context.JbLists.Where(l => !l.Archived).OrderBy(l => l.SortOrder).Select(l => new { l.Id, l.Name })
+            .ToListAsync(cancellationToken);
+        var listId = (lists.FirstOrDefault(l => string.Equals(l.Name, JobCardList, StringComparison.OrdinalIgnoreCase)) ?? lists.FirstOrDefault())?.Id
+            ?? throw new JbValidationException("Add a list to the job board first");
+        var card = new JbCard
+        {
+            Id = Guid.NewGuid(),
+            ListId = listId,
+            Code = job.Code,
+            Title = CleanTitle(job.Title),
+            JobId = job.Id,
+            CreatedInJustin = true,
+            SortOrder = await NextSortOrderAsync(listId, cancellationToken),
+            CreatedById = viewer.PersonId,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        var templateId = await _context.JbCards
+            .Where(c => c.IsTemplate && !c.Archived && c.Title.ToLower() == JobCardTemplate.ToLower())
+            .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken);
+        if (templateId is { } id)
+        {
+            await CopyTemplateAsync(card, id, cancellationToken);
+            card.ClientId = null;
+            card.Description = JbQuotedHours.Fill(card.Description, quotedHours);
+        }
+        _context.JbCards.Add(card);
+        _changes.Add(viewer, card, JbActivityKind.Created, $"created the card from job {job.Code} in Justin");
+        await NotifyListPersonAsync(viewer, card, listId, "added a card to your list", cancellationToken);
+        await _changes.SaveAsync(cancellationToken);
     }
 
     public async Task<JbCardDto?> EditAsync(JbViewer viewer, Guid cardId, JbCardEditRequest data, CancellationToken cancellationToken = default)
