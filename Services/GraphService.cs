@@ -49,6 +49,15 @@ public class GraphService : IGraphService
             .Build();
     }
 
+    public async Task<GraphUser> GetUserAsync(string userObjectId, CancellationToken cancellationToken = default)
+    {
+        var token = await GetTokenAsync(cancellationToken);
+        var json = await GraphGetAsync(token,
+            $"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(userObjectId)}?$select=id,displayName,mail,userPrincipalName", cancellationToken);
+        var u = JsonSerializer.Deserialize<GraphUserDto>(json, JsonOptions) ?? throw new InvalidOperationException("Empty Graph user response");
+        return new GraphUser { Id = u.Id, DisplayName = u.DisplayName ?? "", Email = u.Mail ?? u.UserPrincipalName ?? "" };
+    }
+
     public async Task<List<GraphUser>> GetUsersWithRolesAsync(CancellationToken cancellationToken = default)
     {
         var token = await GetTokenAsync(cancellationToken);

@@ -114,6 +114,7 @@ var host = new HostBuilder()
         services.AddHttpClient(EdmSyncService.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddScoped<IEdmSyncService, EdmSyncService>();
 
+        services.AddScoped<ITsPersonDirectory, TsPersonDirectory>();
         services.AddScoped<ITsViewerService, TsViewerService>();
         services.AddScoped<ITsAccessService, TsAccessService>();
         services.AddScoped<ITsBudgetAlertService, TsBudgetAlertService>();

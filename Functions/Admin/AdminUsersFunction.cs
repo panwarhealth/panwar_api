@@ -5,6 +5,7 @@ using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Panwar.Api.Services;
+using Panwar.Api.Services.Timesheets;
 using Panwar.Api.Shared.Extensions;
 
 namespace Panwar.Api.Functions.Admin;
@@ -13,15 +14,18 @@ public class AdminUsersFunction
 {
     private readonly ILogger<AdminUsersFunction> _logger;
     private readonly IGraphService _graphService;
+    private readonly ITsPersonDirectory _people;
     private readonly string? _secretExpiry;
 
     public AdminUsersFunction(
         ILogger<AdminUsersFunction> logger,
         IGraphService graphService,
+        ITsPersonDirectory people,
         IConfiguration configuration)
     {
         _logger = logger;
         _graphService = graphService;
+        _people = people;
         _secretExpiry = configuration["ENTRA_CLIENT_SECRET_EXPIRY"];
     }
 
@@ -73,6 +77,8 @@ public class AdminUsersFunction
                 return bad;
             }
 
+            var user = await _graphService.GetUserAsync(userId);
+            if (!string.IsNullOrEmpty(user.Email)) await _people.EnsureAsync(user.Email, user.DisplayName);
             var assignmentId = await _graphService.AssignRoleAsync(userId, data.Role);
             var response = req.CreateResponse(HttpStatusCode.OK);
             await response.WriteAsJsonAsync(new { assignmentId });
