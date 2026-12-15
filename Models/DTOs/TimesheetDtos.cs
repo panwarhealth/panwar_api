@@ -53,7 +53,7 @@ public sealed record TsColorLabelDto(string Key, string Name);
 
 public sealed record TsJobTaskDto(Guid TaskId, string Name, decimal? Budget, decimal Spent);
 
-public sealed record TsJobPersonDto(Guid PersonId, string Name, bool IsManager, bool CanLog, decimal Spent);
+public sealed record TsJobPersonDto(Guid PersonId, string Name, bool IsManager, bool CanLog, decimal Spent, decimal Scheduled);
 
 public sealed record TsWeekHoursDto(DateOnly WeekStart, decimal Hours);
 
@@ -70,6 +70,7 @@ public sealed record TsJobDetailDto(
     string? TrelloCardUrl,
     DateOnly OpenedOn,
     decimal Spent,
+    decimal Scheduled,
     decimal? Budget,
     IReadOnlyList<TsJobTaskDto> Tasks,
     IReadOnlyList<TsJobPersonDto> People,
