@@ -94,6 +94,7 @@ public class TsJobService : ITsJobService
         var bookings = await _context.TsBookings.AsNoTracking()
             .Where(b => b.JobId == jobId)
             .Include(b => b.Person).ThenInclude(p => p.CapacityChanges)
+            .Include(b => b.Task)
             .ToListAsync(cancellationToken);
         decimal BookedHours(TsBooking b, DateOnly? start, DateOnly? end) =>
             TsCalendar.Days(start is { } s && s > b.StartDate ? s : b.StartDate, end is { } e && e < b.EndDate ? e : b.EndDate)
@@ -102,12 +103,20 @@ public class TsJobService : ITsJobService
             .GroupBy(b => b.PersonId)
             .ToDictionary(g => g.Key, g => new { Name = TsNames.Full(g.First().Person), Hours = g.Sum(b => BookedHours(b, from, to)) });
 
+        var scheduledByTask = bookings
+            .Where(b => b.Task is not null)
+            .GroupBy(b => b.TaskId!.Value)
+            .ToDictionary(g => g.Key, g => new { g.First().Task!.Name, Hours = g.Sum(b => BookedHours(b, from, to)) });
         var tasks = job.Tasks
-            .Select(t => new TsJobTaskDto(t.TaskId, t.Task.Name, t.BudgetHours, byTask.FirstOrDefault(x => x.TaskId == t.TaskId)?.Hours ?? 0))
+            .Select(t => new TsJobTaskDto(t.TaskId, t.Task.Name, t.BudgetHours, byTask.FirstOrDefault(x => x.TaskId == t.TaskId)?.Hours ?? 0,
+                scheduledByTask.GetValueOrDefault(t.TaskId)?.Hours ?? 0))
             .Concat(byTask.Where(x => job.Tasks.All(t => t.TaskId != x.TaskId))
-                .Select(x => new TsJobTaskDto(x.TaskId, x.Name, null, x.Hours)))
-            .OrderBy(t => t.Name)
+                .Select(x => new TsJobTaskDto(x.TaskId, x.Name, null, x.Hours, scheduledByTask.GetValueOrDefault(x.TaskId)?.Hours ?? 0)))
             .ToList();
+        tasks.AddRange(scheduledByTask
+            .Where(x => x.Value.Hours > 0 && tasks.All(t => t.TaskId != x.Key))
+            .Select(x => new TsJobTaskDto(x.Key, x.Value.Name, null, 0, x.Value.Hours)));
+        tasks = tasks.OrderBy(t => t.Name).ToList();
 
         var people = job.People
             .Select(p => new TsJobPersonDto(p.PersonId, TsNames.Full(p.Person), p.IsManager, true,
@@ -133,6 +142,7 @@ public class TsJobService : ITsJobService
         return new TsJobDetailDto(
             job.Id, job.Code, job.Title, job.ClientId, job.Client.Name, job.Archived, job.IsLeave, job.Everyone,
             job.AlertPercent, job.TrelloCardUrl, job.OpenedOn, byDate.Sum(d => d.Hours), bookings.Sum(b => BookedHours(b, null, null)),
+            bookings.Where(b => b.TaskId is null).Sum(b => BookedHours(b, from, to)),
             budgets.Count == 0 ? null : budgets.Sum(), tasks, people, weeks, job.Color,
             job.QuoteNumber, job.PoNumber, job.InvoiceNumber,
             await _context.JbCards.Where(c => c.JobId == job.Id).Select(c => (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken));

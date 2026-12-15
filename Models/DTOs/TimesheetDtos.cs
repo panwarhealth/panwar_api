@@ -51,7 +51,7 @@ public sealed record TsJobRowDto(Guid Id, string Code, string Title, Guid Client
 
 public sealed record TsColorLabelDto(string Key, string Name);
 
-public sealed record TsJobTaskDto(Guid TaskId, string Name, decimal? Budget, decimal Spent);
+public sealed record TsJobTaskDto(Guid TaskId, string Name, decimal? Budget, decimal Spent, decimal Scheduled);
 
 public sealed record TsJobPersonDto(Guid PersonId, string Name, bool IsManager, bool CanLog, decimal Spent, decimal Scheduled);
 
@@ -71,6 +71,7 @@ public sealed record TsJobDetailDto(
     DateOnly OpenedOn,
     decimal Spent,
     decimal Scheduled,
+    decimal ScheduledNoTask,
     decimal? Budget,
     IReadOnlyList<TsJobTaskDto> Tasks,
     IReadOnlyList<TsJobPersonDto> People,
