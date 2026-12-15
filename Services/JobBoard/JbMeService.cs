@@ -41,7 +41,11 @@ public class JbMeService : IJbMeService
 
         return new JbMeDto(
             due,
-            await JbTiles.Query(inMyList, today).ToListAsync(cancellationToken),
+            await JbTiles.Query(inMyList
+                    .OrderBy(c => c.List.PersonId == me ? 0 : 1)
+                    .ThenBy(c => c.List.SortOrder)
+                    .ThenBy(c => c.List.PersonId == me ? c.SortOrder : c.Mirrors.Where(m => m.List.PersonId == me).Min(m => m.SortOrder)), today)
+                .ToListAsync(cancellationToken),
             await JbTiles.Query(mySteps, today).ToListAsync(cancellationToken),
             await JbTiles.Query(following, today).ToListAsync(cancellationToken));
     }
