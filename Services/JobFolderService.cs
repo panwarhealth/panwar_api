@@ -44,12 +44,18 @@ public class JobFolderService : IJobFolderService
         var existing = await FindInAsync(clientPath, code, cancellationToken);
         if (existing is not null) return existing;
 
-        var name = Clean($"{code} - {title}");
-        var folder = await _graph.CreateFolderAsync(_siteId, clientPath, name, cancellationToken);
-        var path = $"{clientPath}/{folder.Name}";
-        foreach (var sub in Subfolders) await _graph.CreateFolderAsync(_siteId, path, sub, cancellationToken);
-        _clients.Invalidate();
-        return new JobFolder(path, folder.WebUrl);
+        try
+        {
+            var folder = await _graph.CreateFolderAsync(_siteId, clientPath, Clean($"{code} - {title}"), cancellationToken);
+            var path = $"{clientPath}/{folder.Name}";
+            foreach (var sub in Subfolders) await _graph.CreateFolderAsync(_siteId, path, sub, cancellationToken);
+            _clients.Invalidate();
+            return new JobFolder(path, folder.WebUrl);
+        }
+        catch (GraphApiException ex)
+        {
+            throw new RequestValidationException($"SharePoint did not create the folder: {ex.Message}");
+        }
     }
 
     private async Task<string> ClientPathAsync(string code, string? clientName, CancellationToken cancellationToken)
@@ -57,11 +63,14 @@ public class JobFolderService : IJobFolderService
         if ((await _clients.GetClientsByPrefixAsync(cancellationToken)).TryGetValue(Prefix(code), out var known)) return $"{_jobsPath}/{known}";
 
         var name = Clean(clientName ?? "");
-        if (name.Length == 0) throw new RequestValidationException("Choose a client for this job before creating its SharePoint folder.");
-        var match = (await _graph.GetChildrenAsync(_siteId, _jobsPath, cancellationToken))
-            .FirstOrDefault(i => i.IsFolder && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (match is not null) return $"{_jobsPath}/{match.Name}";
-        return $"{_jobsPath}/{(await _graph.CreateFolderAsync(_siteId, _jobsPath, name, cancellationToken)).Name}";
+        var match = name.Length == 0
+            ? null
+            : (await _graph.GetChildrenAsync(_siteId, _jobsPath, cancellationToken))
+                .FirstOrDefault(i => i.IsFolder && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
+        return match is not null
+            ? $"{_jobsPath}/{match.Name}"
+            : throw new RequestValidationException(
+                $"No client folder in SharePoint holds {Prefix(code)} jobs yet. Create the client folder in SharePoint first.");
     }
 
     private async Task<JobFolder?> FindInAsync(string clientPath, string code, CancellationToken cancellationToken)

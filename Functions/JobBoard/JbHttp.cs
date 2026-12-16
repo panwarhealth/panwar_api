@@ -29,6 +29,10 @@ public static class JbHttp
             if (viewer is null || (adminOnly && !viewer.IsAdmin)) return await req.CreateForbiddenResponseAsync();
             return await action(viewer, context.CancellationToken);
         }
+        catch (JbNoFolderException ex)
+        {
+            return await req.JsonAsync(new { error = ex.Message, code = "no-folder" }, HttpStatusCode.BadRequest);
+        }
         catch (RequestValidationException ex)
         {
             return await req.JsonAsync(new { error = ex.Message }, HttpStatusCode.BadRequest);

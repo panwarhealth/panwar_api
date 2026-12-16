@@ -38,7 +38,7 @@ public class JbSharePointService : IJbSharePointService
         if (string.IsNullOrEmpty(code)) throw new JbValidationException("Link a Justin job to see its SharePoint folder.");
 
         var folder = await _folders.FindAsync(code, cancellationToken)
-            ?? throw new JbValidationException($"There's no SharePoint folder for {code} yet.");
+            ?? throw new JbNoFolderException($"There's no SharePoint folder for {code} yet.");
 
         var sub = CleanPath(path);
         List<GraphDriveItem> items;
