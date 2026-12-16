@@ -22,6 +22,7 @@ public interface ITsJobService
     Task<TsJobDetailDto> CreateAsync(TsViewer viewer, TsJobWriteRequest data, CancellationToken cancellationToken = default);
     Task<TsJobDetailDto?> UpdateAsync(Guid jobId, TsJobWriteRequest data, CancellationToken cancellationToken = default);
     Task<bool> SetArchivedAsync(Guid jobId, bool archived, CancellationToken cancellationToken = default);
+    Task<TsJobFolderDto?> CreateFolderAsync(Guid jobId, CancellationToken cancellationToken = default);
 }
 
 public class TsJobService : ITsJobService
@@ -34,12 +35,14 @@ public class TsJobService : ITsJobService
     private readonly AppDbContext _context;
     private readonly ITsBudgetAlertService _alerts;
     private readonly IJbCardService _cards;
+    private readonly IJobFolderService _folders;
 
-    public TsJobService(AppDbContext context, ITsBudgetAlertService alerts, IJbCardService cards)
+    public TsJobService(AppDbContext context, ITsBudgetAlertService alerts, IJbCardService cards, IJobFolderService folders)
     {
         _context = context;
         _alerts = alerts;
         _cards = cards;
+        _folders = folders;
     }
 
     public async Task<IReadOnlyList<TsJobRowDto>> ListAsync(TsJobStatus status, CancellationToken cancellationToken = default)
@@ -203,6 +206,16 @@ public class TsJobService : ITsJobService
         await _context.SaveChangesAsync(cancellationToken);
         await _alerts.CheckAsync([job.Id], cancellationToken);
         return await GetAsync(job.Id, null, null, cancellationToken);
+    }
+
+    public async Task<TsJobFolderDto?> CreateFolderAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var job = await _context.TsJobs.Where(j => j.Id == jobId)
+            .Select(j => new { j.Code, j.Title, Client = _context.TsClients.Where(c => c.Id == j.ClientId).Select(c => c.Name).FirstOrDefault() })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (job is null) return null;
+        if (string.IsNullOrEmpty(job.Code)) throw new TsValidationException("Give the job a code before creating its SharePoint folder.");
+        return new TsJobFolderDto((await _folders.CreateAsync(job.Code, job.Title, job.Client, cancellationToken)).WebUrl);
     }
 
     public async Task<bool> SetArchivedAsync(Guid jobId, bool archived, CancellationToken cancellationToken = default)

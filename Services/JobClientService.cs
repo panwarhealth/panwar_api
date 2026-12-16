@@ -53,6 +53,8 @@ public class JobClientService : IJobClientService
         }
     }
 
+    public void Invalidate() => _cachedAt = DateTime.MinValue;
+
     private bool IsFresh() => _cache is not null && DateTime.UtcNow - _cachedAt < CacheLifetime;
 
     private async Task<IReadOnlyDictionary<string, string>> LoadAsync(CancellationToken cancellationToken)

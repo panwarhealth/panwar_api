@@ -8,25 +8,24 @@ namespace Panwar.Api.Services.JobBoard;
 public interface IJbSharePointService
 {
     Task<JbFolderDto?> FolderAsync(JbViewer viewer, Guid cardId, string? path, CancellationToken cancellationToken = default);
+    Task<JbFolderDto?> CreateFolderAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default);
 }
 
 public class JbSharePointService : IJbSharePointService
 {
     private readonly AppDbContext _context;
     private readonly IJbCardFinder _cards;
-    private readonly IJobClientService _clients;
+    private readonly IJobFolderService _folders;
     private readonly IGraphService _graph;
     private readonly string _siteId;
-    private readonly string _jobsPath;
 
-    public JbSharePointService(AppDbContext context, IJbCardFinder cards, IJobClientService clients, IGraphService graph, IConfiguration configuration)
+    public JbSharePointService(AppDbContext context, IJbCardFinder cards, IJobFolderService folders, IGraphService graph, IConfiguration configuration)
     {
         _context = context;
         _cards = cards;
-        _clients = clients;
+        _folders = folders;
         _graph = graph;
         _siteId = configuration["SHAREPOINT_SITE_ID"] ?? throw new InvalidOperationException("SHAREPOINT_SITE_ID not configured");
-        _jobsPath = configuration["SHAREPOINT_JOBS_PATH"] ?? throw new InvalidOperationException("SHAREPOINT_JOBS_PATH not configured");
     }
 
     public async Task<JbFolderDto?> FolderAsync(JbViewer viewer, Guid cardId, string? path, CancellationToken cancellationToken = default)
@@ -38,20 +37,14 @@ public class JbSharePointService : IJbSharePointService
             : card.Code;
         if (string.IsNullOrEmpty(code)) throw new JbValidationException("Link a Justin job to see its SharePoint folder.");
 
-        var prefix = new string(code.TakeWhile(char.IsLetter).ToArray()).ToUpperInvariant();
-        if (!(await _clients.GetClientsByPrefixAsync(cancellationToken)).TryGetValue(prefix, out var client))
-            throw new JbValidationException($"There's no SharePoint folder for {code} yet.");
-
-        var clientPath = $"{_jobsPath}/{client}";
-        var folder = (await _graph.GetChildrenAsync(_siteId, clientPath, cancellationToken))
-            .FirstOrDefault(i => i.IsFolder && StartsWithCode(i.Name, code))
+        var folder = await _folders.FindAsync(code, cancellationToken)
             ?? throw new JbValidationException($"There's no SharePoint folder for {code} yet.");
 
         var sub = CleanPath(path);
         List<GraphDriveItem> items;
         try
         {
-            items = await _graph.GetChildrenAsync(_siteId, $"{clientPath}/{folder.Name}{(sub.Length == 0 ? "" : "/" + sub)}", cancellationToken);
+            items = await _graph.GetChildrenAsync(_siteId, $"{folder.Path}{(sub.Length == 0 ? "" : "/" + sub)}", cancellationToken);
         }
         catch (GraphApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
@@ -63,8 +56,19 @@ public class JbSharePointService : IJbSharePointService
             .ToList());
     }
 
-    private static bool StartsWithCode(string name, string code)
-        => name.StartsWith(code, StringComparison.OrdinalIgnoreCase) && (name.Length == code.Length || !char.IsLetterOrDigit(name[code.Length]));
+    public async Task<JbFolderDto?> CreateFolderAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default)
+    {
+        var card = await _cards.FindAsync(viewer, cardId, cancellationToken);
+        if (card is null) return null;
+        var job = card.JobId is { } jobId
+            ? await _context.TsJobs.Where(j => j.Id == jobId).Select(j => new { j.Code, j.Title, ClientId = (Guid?)j.ClientId }).FirstAsync(cancellationToken)
+            : new { Code = card.Code ?? "", card.Title, card.ClientId };
+        if (string.IsNullOrEmpty(job.Code)) throw new JbValidationException("Link a Justin job to create its SharePoint folder.");
+
+        var client = await _context.TsClients.Where(c => c.Id == job.ClientId).Select(c => c.Name).FirstOrDefaultAsync(cancellationToken);
+        await _folders.CreateAsync(job.Code, job.Title, client, cancellationToken);
+        return await FolderAsync(viewer, cardId, null, cancellationToken);
+    }
 
     private static string CleanPath(string? path)
     {

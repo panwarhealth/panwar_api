@@ -195,6 +195,23 @@ public class GraphService : IGraphService
         return items;
     }
 
+    public async Task<GraphDriveItem> CreateFolderAsync(string siteId, string parentPath, string name, CancellationToken cancellationToken = default)
+    {
+        var token = await GetTokenAsync(cancellationToken);
+        var encodedPath = string.Join('/', parentPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
+        var body = new Dictionary<string, object>
+        {
+            ["name"] = name,
+            ["folder"] = new Dictionary<string, object>(),
+            ["@microsoft.graph.conflictBehavior"] = "fail"
+        };
+        var json = await GraphPostAsync(token, $"https://graph.microsoft.com/v1.0/sites/{siteId}/drive/root:/{encodedPath}:/children", body, cancellationToken);
+        var item = JsonSerializer.Deserialize<GraphDriveItemDto>(json, JsonOptions)
+            ?? throw new GraphApiException(HttpStatusCode.BadGateway, "SharePoint returned no folder");
+        _logger.LogInformation("Created SharePoint folder {Path}/{Name}", parentPath, name);
+        return new GraphDriveItem(item.Name, item.WebUrl, true, item.Size, item.LastModifiedDateTime);
+    }
+
     // Scans appRoleAssignedTo to recover an existing assignment id (small staff set, scan is fine).
     private async Task<string?> FindAssignmentIdAsync(
         string token, string userObjectId, string appRoleId, CancellationToken cancellationToken)

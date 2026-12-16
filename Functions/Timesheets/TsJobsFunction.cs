@@ -54,6 +54,12 @@ public class TsJobsFunction
         => TsHttp.Handle(req, context, _viewers, TsLevel.Admin, async (_, ct) =>
             await TsHttp.OkOrNotFound(req, await _jobs.UpdateAsync(jobId, await TsHttp.Body<TsJobWriteRequest>(req), ct)));
 
+    [Function("TsCreateJobFolder")]
+    public Task<HttpResponseData> CreateFolder(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "ts/jobs/{jobId:guid}/folder")] HttpRequestData req, FunctionContext context, Guid jobId)
+        => TsHttp.Handle(req, context, _viewers, TsLevel.Admin, async (_, ct) =>
+            await TsHttp.OkOrNotFound(req, await _jobs.CreateFolderAsync(jobId, ct)));
+
     [Function("TsArchiveJob")]
     public Task<HttpResponseData> Archive(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "ts/jobs/{jobId:guid}/archived")] HttpRequestData req, FunctionContext context, Guid jobId)

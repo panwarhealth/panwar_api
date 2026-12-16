@@ -122,6 +122,12 @@ public class JbCardSettingsFunction
         => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
             await req.JsonOrNotFoundAsync(await _sharePoint.FolderAsync(viewer, cardId, req.Query["path"], ct)));
 
+    [Function("JbCreateJobFolder")]
+    public Task<HttpResponseData> CreateJobFolder(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "jb/cards/{cardId:guid}/folder")] HttpRequestData req, FunctionContext context, Guid cardId)
+        => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
+            await req.JsonOrNotFoundAsync(await _sharePoint.CreateFolderAsync(viewer, cardId, ct)));
+
     [Function("JbListTags")]
     public Task<HttpResponseData> ListTags(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/tags")] HttpRequestData req, FunctionContext context)

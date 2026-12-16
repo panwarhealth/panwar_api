@@ -112,6 +112,8 @@ public class TsJobWriteRequest
 
 public sealed record TsNextCodeDto(string? Code, string? LastJob, string? LastColor);
 
+public sealed record TsJobFolderDto(string Url);
+
 public class TsArchiveRequest
 {
     public bool Archived { get; set; }

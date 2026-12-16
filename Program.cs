@@ -85,6 +85,7 @@ var host = new HostBuilder()
         services.AddScoped<IClientSummaryService, ClientSummaryService>();
         services.AddScoped<IEducationService, EducationService>();
         services.AddSingleton<IJobClientService, JobClientService>();
+        services.AddSingleton<IJobFolderService, JobFolderService>();
         services.AddHttpClient(UrlCheckService.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<IUrlCheckService, UrlCheckService>();
