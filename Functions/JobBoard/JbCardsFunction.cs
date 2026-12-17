@@ -47,6 +47,23 @@ public class JbCardsFunction
         => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
             await JbHttp.NoContentOrNotFound(req, await _cards.SetArchivedAsync(viewer, cardId, (await req.ReadJsonAsync<JbArchiveRequest>()).Archived, ct)));
 
+    [Function("JbDeleteCard")]
+    public Task<HttpResponseData> Delete(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "jb/cards/{cardId:guid}")] HttpRequestData req, FunctionContext context, Guid cardId)
+        => JbHttp.Staff(req, context, _viewers, async (viewer, ct) =>
+            await JbHttp.NoContentOrNotFound(req, await _cards.DeleteAsync(viewer, cardId, ct)));
+
+    [Function("JbDeletedCards")]
+    public Task<HttpResponseData> Deleted(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/deleted-cards")] HttpRequestData req, FunctionContext context)
+        => JbHttp.Admin(req, context, _viewers, async (_, ct) => await req.JsonAsync(new { cards = await _cards.DeletedAsync(ct) }));
+
+    [Function("JbRestoreCard")]
+    public Task<HttpResponseData> Restore(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "jb/deleted-cards/{cardId:guid}/restore")] HttpRequestData req, FunctionContext context, Guid cardId)
+        => JbHttp.Admin(req, context, _viewers, async (viewer, ct) =>
+            await JbHttp.NoContentOrNotFound(req, await _cards.RestoreAsync(viewer, cardId, ct)));
+
     [Function("JbCardTemplates")]
     public Task<HttpResponseData> CardTemplates(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "jb/card-templates")] HttpRequestData req, FunctionContext context)

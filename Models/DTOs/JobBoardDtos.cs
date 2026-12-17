@@ -74,6 +74,8 @@ public class JbCardCreateRequest
 
 public sealed record JbCardTemplateDto(Guid Id, string Title, int Steps);
 
+public sealed record JbDeletedCardDto(Guid Id, string? Code, string Title, string ListName, DateTime DeletedAt, string? DeletedBy);
+
 public class JbCardEditRequest
 {
     public string Title { get; set; } = "";

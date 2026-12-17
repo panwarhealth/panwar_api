@@ -1456,6 +1456,12 @@ namespace Panwar.Api.Migrations
                     b.Property<bool>("CreatedInJustin")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DeletedById")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1498,8 +1504,11 @@ namespace Panwar.Api.Migrations
 
                     b.HasIndex("CreatedById");
 
+                    b.HasIndex("DeletedById");
+
                     b.HasIndex("JobId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
 
                     b.HasIndex("TrelloId")
                         .IsUnique();
@@ -3866,6 +3875,11 @@ namespace Panwar.Api.Migrations
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Panwar.Api.Models.TsPerson", "DeletedBy")
+                        .WithMany()
+                        .HasForeignKey("DeletedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Panwar.Api.Models.TsJob", "Job")
                         .WithMany()
                         .HasForeignKey("JobId")
@@ -3880,6 +3894,8 @@ namespace Panwar.Api.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("DeletedBy");
 
                     b.Navigation("Job");
 

@@ -19,11 +19,14 @@ public class JbCard
     public string? TrelloId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
+    public Guid? DeletedById { get; set; }
 
     public JbList List { get; set; } = null!;
     public TsClient? Client { get; set; }
     public TsJob? Job { get; set; }
     public TsPerson? CreatedBy { get; set; }
+    public TsPerson? DeletedBy { get; set; }
     public ICollection<JbStep> Steps { get; set; } = new List<JbStep>();
     public ICollection<JbComment> Comments { get; set; } = new List<JbComment>();
     public ICollection<JbLink> Links { get; set; } = new List<JbLink>();

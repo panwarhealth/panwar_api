@@ -383,8 +383,10 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.Client).WithMany().HasForeignKey(e => e.ClientId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(e => e.Job).WithMany().HasForeignKey(e => e.JobId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedById).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.DeletedBy).WithMany().HasForeignKey(e => e.DeletedById).OnDelete(DeleteBehavior.SetNull);
             entity.HasIndex(e => new { e.ListId, e.SortOrder });
-            entity.HasIndex(e => e.JobId).IsUnique();
+            entity.HasIndex(e => e.JobId).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+            entity.HasQueryFilter(e => e.DeletedAt == null);
             entity.HasIndex(e => e.TrelloId).IsUnique();
         });
 

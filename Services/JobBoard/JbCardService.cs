@@ -14,6 +14,9 @@ public interface IJbCardService
     Task<JbCardDto?> EditAsync(JbViewer viewer, Guid cardId, JbCardEditRequest data, CancellationToken cancellationToken = default);
     Task<bool> MoveAsync(JbViewer viewer, Guid cardId, JbCardMoveRequest data, CancellationToken cancellationToken = default);
     Task<bool> SetArchivedAsync(JbViewer viewer, Guid cardId, bool archived, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<JbDeletedCardDto>> DeletedAsync(CancellationToken cancellationToken = default);
+    Task<bool> RestoreAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default);
     Task<bool> MarkSeenAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<JbCardTemplateDto>> CardTemplatesAsync(CancellationToken cancellationToken = default);
     Task<bool> SetIsTemplateAsync(JbViewer viewer, Guid cardId, bool on, CancellationToken cancellationToken = default);
@@ -197,6 +200,45 @@ public class JbCardService : IJbCardService
         card.UpdatedAt = DateTime.UtcNow;
         if (!archived) card.SortOrder = await NextSortOrderAsync(card.ListId, cancellationToken);
         _changes.Add(viewer, card, JbActivityKind.Archived, archived ? "archived the card" : "restored the card");
+        await _changes.SaveAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default)
+    {
+        var card = await _cards.FindAsync(viewer, cardId, cancellationToken);
+        if (card is null) return false;
+
+        card.DeletedAt = DateTime.UtcNow;
+        card.DeletedById = viewer.PersonId;
+        _changes.Add(viewer, card, JbActivityKind.Deleted, "deleted the card");
+        await _changes.SaveAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<JbDeletedCardDto>> DeletedAsync(CancellationToken cancellationToken = default)
+        => await _context.JbCards.IgnoreQueryFilters().AsNoTracking()
+            .Where(c => c.DeletedAt != null)
+            .OrderByDescending(c => c.DeletedAt)
+            .Select(c => new JbDeletedCardDto(c.Id, c.Job != null ? c.Job.Code : c.Code, c.Job != null ? c.Job.Title : c.Title, c.List.Name, c.DeletedAt!.Value,
+                c.DeletedBy == null ? null : (c.DeletedBy.FirstName + " " + c.DeletedBy.LastName).Trim()))
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> RestoreAsync(JbViewer viewer, Guid cardId, CancellationToken cancellationToken = default)
+    {
+        var card = await _context.JbCards.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == cardId && c.DeletedAt != null, cancellationToken);
+        if (card is null) return false;
+
+        if (card.JobId is { } jobId && await _context.JbCards.AnyAsync(c => c.JobId == jobId, cancellationToken))
+        {
+            card.JobId = null;
+            card.ShowOnSchedule = false;
+        }
+        card.DeletedAt = null;
+        card.DeletedById = null;
+        card.UpdatedAt = DateTime.UtcNow;
+        card.SortOrder = await NextSortOrderAsync(card.ListId, cancellationToken);
+        _changes.Add(viewer, card, JbActivityKind.Deleted, "restored the deleted card");
         await _changes.SaveAsync(cancellationToken);
         return true;
     }
