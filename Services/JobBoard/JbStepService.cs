@@ -78,7 +78,7 @@ public class JbStepService : IJbStepService
         JbShiftPromptDto? shift = null;
         if (data.DueDate != step.DueDate)
         {
-            if (step.DueDate is { } before && data.DueDate is { } after) shift = ShiftPrompt(card, step, JbWorkdays.Between(before, after));
+            if (step.DueDate is { } before && data.DueDate is { } after) shift = ShiftPrompt(card, step, JbWorkdays.Between(before, after, await JbHolidays.DatesAsync(_context, cancellationToken)));
             step.DueDate = data.DueDate;
             _changes.Add(viewer, card, JbActivityKind.Edited,
                 data.DueDate is { } due ? $"set \"{text}\" due {Day(due)}" : $"cleared the due date on \"{text}\"");
@@ -98,7 +98,9 @@ public class JbStepService : IJbStepService
         if (!done) return await SaveAsync(card, null, null, cancellationToken);
 
         var today = TsCalendar.Today;
-        var shift = step.DueDate is { } due && due < today ? ShiftPrompt(card, step, JbWorkdays.Between(due, today)) : null;
+        var shift = step.DueDate is { } due && due < today
+            ? ShiftPrompt(card, step, JbWorkdays.Between(due, today, await JbHolidays.DatesAsync(_context, cancellationToken)))
+            : null;
         return await SaveAsync(card, shift, await MovePromptAsync(viewer, card, step, cancellationToken), cancellationToken);
     }
 
@@ -132,7 +134,8 @@ public class JbStepService : IJbStepService
         if (days == 0 || Math.Abs(days) > MaxShiftDays) throw new JbValidationException("Move by 1 to 260 working days");
 
         var later = LaterSteps(card, step);
-        foreach (var s in later) s.DueDate = JbWorkdays.Add(s.DueDate!.Value, days);
+        var holidays = await JbHolidays.DatesAsync(_context, cancellationToken);
+        foreach (var s in later) s.DueDate = JbWorkdays.Add(s.DueDate!.Value, days, holidays);
         if (later.Count > 0)
             _changes.Add(viewer, card, JbActivityKind.Edited,
                 $"moved {later.Count} later {(later.Count == 1 ? "step" : "steps")} {(days > 0 ? "back" : "forward")} {Math.Abs(days)} working {(Math.Abs(days) == 1 ? "day" : "days")}");

@@ -49,7 +49,7 @@ public class JbTemplateService : IJbTemplateService
         var steps = await _context.JbSteps.AsNoTracking().Where(s => s.CardId == cardId).OrderBy(s => s.SortOrder).ToListAsync(cancellationToken);
         if (steps.Count == 0) throw new JbValidationException("Add some steps before saving a template");
 
-        var gaps = JbTemplateDates.Gaps(steps);
+        var gaps = JbTemplateDates.Gaps(steps, await JbHolidays.DatesAsync(_context, cancellationToken));
         var template = new JbTemplate { Id = Guid.NewGuid(), Name = CleanName(name), CreatedAt = DateTime.UtcNow, CreatedById = viewer.PersonId };
         for (var i = 0; i < steps.Count; i++)
             template.Steps.Add(new JbTemplateStep { Id = Guid.NewGuid(), Text = steps[i].Text, GapDays = gaps[i], SortOrder = i });
@@ -67,7 +67,7 @@ public class JbTemplateService : IJbTemplateService
         await _context.Entry(card).Collection(c => c.Steps).LoadAsync(cancellationToken);
 
         var source = template.Steps.OrderBy(s => s.SortOrder).ToList();
-        var dates = JbTemplateDates.Fill(data.StartDate, source.Select(s => s.GapDays).ToList());
+        var dates = JbTemplateDates.Fill(data.StartDate, source.Select(s => s.GapDays).ToList(), await JbHolidays.DatesAsync(_context, cancellationToken));
         var next = card.Steps.Count == 0 ? 0 : card.Steps.Max(s => s.SortOrder) + 1;
         for (var i = 0; i < source.Count; i++)
             card.Steps.Add(new JbStep { Id = Guid.NewGuid(), CardId = cardId, Text = source[i].Text, DueDate = dates[i], SortOrder = next + i });

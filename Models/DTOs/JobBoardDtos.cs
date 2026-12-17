@@ -32,7 +32,8 @@ public sealed record JbBoardDto(
     JbLook Look,
     IReadOnlyList<JbListDto> Lists,
     IReadOnlyList<JbTileDto> Cards,
-    IReadOnlyList<JbPersonDto> People);
+    IReadOnlyList<JbPersonDto> People,
+    IReadOnlyList<DateOnly> Holidays);
 
 public sealed record JbStepDto(Guid Id, string Text, Guid? PersonId, DateOnly? DueDate, DateTime? DoneAt, int SortOrder);
 

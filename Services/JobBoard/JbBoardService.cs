@@ -46,7 +46,8 @@ public class JbBoardService : IJbBoardService
             .FirstOrDefaultAsync(cancellationToken) ?? JbLook.Colour;
 
         return new JbBoardDto(viewer.PersonId, viewer.IsAdmin, look, lists,
-            cards.OrderBy(c => c.SortOrder).ToList(), await _people.ListAsync(cancellationToken));
+            cards.OrderBy(c => c.SortOrder).ToList(), await _people.ListAsync(cancellationToken),
+            (await JbHolidays.DatesAsync(_context, cancellationToken)).Order().ToList());
     }
 
     public async Task<IReadOnlyList<JbTileDto>> SearchAsync(JbViewer viewer, string query, CancellationToken cancellationToken = default)
