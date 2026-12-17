@@ -43,7 +43,7 @@
         "ENTRA_CLIENT_SECRET": "<FROM app reg Certificates & secrets>",
         "ENTRA_CLIENT_SECRET_EXPIRY": "2028-04-13",
         "SHAREPOINT_SITE_ID": "panwarhealth.sharepoint.com,bb1dc030-29a3-4095-bff5-aebfee9c8397,7a5392ee-12f9-45b3-a6ee-c4dd04333675",
-        "SHAREPOINT_JOBS_PATH": "Panwar Health Active",
+        "SHAREPOINT_JOBS_PATH": "Panwar Health Active;PHD2 Active;SCI Active",
         "TIMESHEETS_ALERT_EMAILS": "<comma-separated, always get budget alerts>",
         "TRELLO_API_KEY": "<FROM trello.com/power-ups/admin>",
         "TRELLO_TOKEN": "<FROM trello.com/power-ups/admin>",

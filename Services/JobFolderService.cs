@@ -22,26 +22,32 @@ public class JobFolderService : IJobFolderService
     private readonly IGraphService _graph;
     private readonly IJobClientService _clients;
     private readonly string _siteId;
-    private readonly string _jobsPath;
+    private readonly string[] _jobsPaths;
 
     public JobFolderService(IGraphService graph, IJobClientService clients, IConfiguration configuration)
     {
         _graph = graph;
         _clients = clients;
         _siteId = configuration["SHAREPOINT_SITE_ID"] ?? throw new InvalidOperationException("SHAREPOINT_SITE_ID not configured");
-        _jobsPath = configuration["SHAREPOINT_JOBS_PATH"] ?? throw new InvalidOperationException("SHAREPOINT_JOBS_PATH not configured");
+        _jobsPaths = JobsPaths.From(configuration);
     }
 
     public async Task<JobFolder?> FindAsync(string code, CancellationToken cancellationToken = default)
     {
-        if (!(await _clients.GetClientsByPrefixAsync(cancellationToken)).TryGetValue(Prefix(code), out var client)) return null;
-        return await FindInAsync($"{_jobsPath}/{client}", code, cancellationToken);
+        if (!(await _clients.GetJobFoldersByPrefixAsync(cancellationToken)).TryGetValue(Prefix(code), out var parents)) return null;
+        foreach (var parent in parents)
+        {
+            if (await FindInAsync(parent, code, cancellationToken) is { } folder) return folder;
+        }
+        return null;
     }
 
     public async Task<JobFolder> CreateAsync(string code, string title, string? clientName, CancellationToken cancellationToken = default)
     {
-        var clientPath = await ClientPathAsync(code, clientName, cancellationToken);
-        var existing = await FindInAsync(clientPath, code, cancellationToken);
+        var existing = await FindAsync(code, cancellationToken);
+        if (existing is not null) return existing;
+        var clientPath = await ParentPathAsync(code, clientName, cancellationToken);
+        existing = await FindInAsync(clientPath, code, cancellationToken);
         if (existing is not null) return existing;
 
         try
@@ -58,18 +64,18 @@ public class JobFolderService : IJobFolderService
         }
     }
 
-    private async Task<string> ClientPathAsync(string code, string? clientName, CancellationToken cancellationToken)
+    private async Task<string> ParentPathAsync(string code, string? clientName, CancellationToken cancellationToken)
     {
-        if ((await _clients.GetClientsByPrefixAsync(cancellationToken)).TryGetValue(Prefix(code), out var known)) return $"{_jobsPath}/{known}";
+        if ((await _clients.GetJobFoldersByPrefixAsync(cancellationToken)).TryGetValue(Prefix(code), out var known)) return known[0];
 
         var name = Clean(clientName ?? "");
-        var match = name.Length == 0
-            ? null
-            : (await _graph.GetChildrenAsync(_siteId, _jobsPath, cancellationToken))
+        foreach (var root in name.Length == 0 ? [] : _jobsPaths)
+        {
+            var match = (await _graph.GetChildrenAsync(_siteId, root, cancellationToken))
                 .FirstOrDefault(i => i.IsFolder && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
-        return match is not null
-            ? $"{_jobsPath}/{match.Name}"
-            : throw new RequestValidationException(
+            if (match is not null) return $"{root}/{match.Name}";
+        }
+        throw new RequestValidationException(
                 $"No client folder in SharePoint holds {Prefix(code)} jobs yet. Create the client folder in SharePoint first.");
     }
 
