@@ -68,6 +68,10 @@ public class JbTrelloImportService
             var commentsByCard = board.Comments.Where(c => c.Data.Card is not null).GroupBy(c => c.Data.Card!.Id).ToDictionary(g => g.Key, g => g.ToList());
             boardReport.CardsWithCommentGap = board.Cards.Count(c => (c.Badges?.Comments ?? 0) != (commentsByCard.GetValueOrDefault(c.Id)?.Count ?? 0));
 
+            var listPos = board.Lists.ToDictionary(l => l.Id, l => l.Pos);
+            var order = board.Cards.OrderBy(c => listPos.GetValueOrDefault(c.IdList ?? "")).ThenBy(c => c.Pos)
+                .Select((c, i) => (c.Id, Index: i)).ToDictionary(x => x.Id, x => x.Index);
+
             foreach (var batch in board.Cards.Chunk(CardBatch))
             {
                 var ids = batch.Select(c => c.Id).ToList();
@@ -91,7 +95,7 @@ public class JbTrelloImportService
                             _context.JbCardViews.AddRange(staff.Select(id => new JbCardView { CardId = card.Id, PersonId = id, SeenAt = importedAt }));
                         }
                     }
-                    FillCard(card, source, board, target, jobWinners, clientByPrefix, report);
+                    FillCard(card, source, board, target, order[source.Id], jobWinners, clientByPrefix, report);
                     FillSteps(card, source, people, byUsername, report);
                     FillLinks(card, source, uploads, report);
                     FillComments(card, commentsByCard.GetValueOrDefault(source.Id) ?? [], people, byUsername);
@@ -253,7 +257,7 @@ public class JbTrelloImportService
         return winners;
     }
 
-    private static void FillCard(JbCard card, TrelloCard source, BoardData board, PlannedList target, Dictionary<string, Guid> jobWinners,
+    private static void FillCard(JbCard card, TrelloCard source, BoardData board, PlannedList target, int sortOrder, Dictionary<string, Guid> jobWinners,
         Dictionary<string, Guid> clientByPrefix, JbTrelloReport report)
     {
         var (code, title) = JbTrelloRules.SplitName(source.Name);
@@ -268,7 +272,7 @@ public class JbTrelloImportService
         card.IsTemplate = source.IsTemplate;
         card.IsPrivate = board.Board.Prefs?.PermissionLevel == "private";
         card.Archived = source.Closed || board.Board.Closed || target.Archived;
-        card.SortOrder = (int)Math.Min(int.MaxValue, Math.Round(source.Pos));
+        card.SortOrder = sortOrder;
         card.UpdatedAt = source.DateLastActivity ?? card.CreatedAt;
         if (source.Checklists.Count > 1) report.CardsWithSeveralChecklists++;
         if (source.IdMembers.Count > 0) report.CardMembersNotImported += source.IdMembers.Count;
