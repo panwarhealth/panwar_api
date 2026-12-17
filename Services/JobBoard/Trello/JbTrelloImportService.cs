@@ -47,6 +47,16 @@ public class JbTrelloImportService
         var clients = await _context.TsClients.AsNoTracking().Where(c => c.CodePrefix != null).Select(c => new { c.Id, c.CodePrefix }).ToListAsync(cancellationToken);
         var clientByPrefix = clients.GroupBy(c => c.CodePrefix!.ToUpperInvariant()).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First().Id);
         var jobWinners = JobWinners(boards, plan, jobByCode, takenJobs, report);
+        if (!dryRun)
+        {
+            var linked = await _context.JbCards.IgnoreQueryFilters().AsNoTracking().Where(c => c.TrelloId != null && c.JobId != null)
+                .Select(c => new { c.Id, c.TrelloId, c.JobId }).ToListAsync(cancellationToken);
+            var moved = linked.Where(c => !jobWinners.TryGetValue(c.TrelloId!, out var winner) || winner != c.JobId).Select(c => c.Id).ToList();
+            if (moved.Count > 0)
+                await _context.JbCards.IgnoreQueryFilters().Where(c => moved.Contains(c.Id))
+                    .ExecuteUpdateAsync(set => set.SetProperty(c => c.JobId, (Guid?)null), cancellationToken);
+            _log($"Job links moving to another card: {moved.Count}");
+        }
         var staff = await _context.TsPeople.AsNoTracking().Where(p => !p.Archived && !p.IsPlaceholder).Select(p => p.Id).ToListAsync(cancellationToken);
         var importedAt = DateTime.UtcNow;
         var uploads = new List<JbTrelloUpload>();
