@@ -77,7 +77,7 @@ public class JbTrelloImportService
                 var ids = batch.Select(c => c.Id).ToList();
                 var existing = dryRun
                     ? new Dictionary<string, JbCard>()
-                    : await _context.JbCards.AsSplitQuery()
+                    : await _context.JbCards.IgnoreQueryFilters().AsSplitQuery()
                         .Include(c => c.Steps).Include(c => c.Comments).Include(c => c.Links).Include(c => c.Access)
                         .Where(c => c.TrelloId != null && ids.Contains(c.TrelloId))
                         .ToDictionaryAsync(c => c.TrelloId!, cancellationToken);
